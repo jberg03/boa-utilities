@@ -1,0 +1,272 @@
+/* --- Global Styles & Typography --- */
+:root {
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
+  --secondary: #f1f5f9;
+  --secondary-hover: #e2e8f0;
+  --text-main: #1e293b;
+  --text-muted: #64748b;
+  --border-light: #e2e8f0;
+  --bg-main: #f8fafc;
+  --bg-card: #ffffff;
+  --error: #ef4444;
+  --success: #10b981;
+  --font-stack: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  
+  --shadow-card: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+  --shadow-input-focus: 0 0 0 4px rgba(37, 99, 235, 0.1);
+}
+
+body {
+  font-family: var(--font-stack);
+  color: var(--text-main);
+  background-color: var(--bg-main);
+  margin: 0;
+  padding: 2rem 1rem;
+  line-height: 1.5;
+}
+
+.form-wrapper {
+  max-width: 680px;
+  margin: 0 auto;
+}
+
+/* Header Banner */
+.form-header {
+  background-color: var(--bg-card);
+  border-radius: 12px;
+  padding: 2rem;
+  margin-bottom: 2rem;
+  box-shadow: var(--shadow-card);
+  border: 1px solid var(--border-light);
+  text-align: center;
+}
+
+.header-content h1 {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 800;
+  color: var(--text-main);
+  letter-spacing: -0.025em;
+}
+
+.header-content h2 {
+  margin: 0.5rem 0 0;
+  font-size: 1.1rem;
+  font-weight: 500;
+  color: var(--primary);
+}
+
+.header-divider {
+  height: 2px;
+  width: 60px;
+  background-color: var(--border-light);
+  margin: 1.5rem auto;
+}
+
+.banner-note {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--text-muted);
+  max-width: 500px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* Form Groups */
+#registrationForm {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.form-group {
+  background-color: var(--bg-card);
+  border-radius: 12px;
+  padding: 2rem;
+  border: 1px solid var(--border-light);
+  margin: 0;
+  box-shadow: var(--shadow-card);
+}
+
+.group-legend {
+  font-weight: 700;
+  font-size: 1.1rem;
+  color: var(--text-main);
+  padding: 0 0.5rem;
+  margin-bottom: 1.5rem;
+  display: table;
+}
+
+.form-group > legend + * {
+  margin-top: 0;
+}
+
+/* Layout Columns */
+.field-row {
+  display: flex;
+  gap: 1.5rem;
+}
+
+.col-50 { flex: 1; }
+.col-25 { flex: 0 0 25%; }
+
+@media (max-width: 600px) {
+  .field-row {
+    flex-direction: column;
+    gap: 0;
+  }
+  .col-25 { flex: 1 0 100%; }
+}
+
+.field {
+  margin-bottom: 1.25rem;
+}
+
+label {
+  display: block;
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--text-main);
+  margin-bottom: 0.5rem;
+}
+
+input,
+select {
+  width: 100%;
+  padding: 0.75rem 1rem;
+  font-size: 1rem;
+  font-family: var(--font-stack);
+  color: var(--text-main);
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  transition: all 0.2s ease-in-out;
+  box-sizing: border-box;
+}
+
+input:focus,
+select:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: var(--shadow-input-focus);
+}
+
+/* Dynamic Validation Highlight Classes */
+input.is-invalid,
+select.is-invalid {
+  border-color: var(--error) !important;
+  background-color: rgba(239, 68, 68, 0.02);
+}
+
+input.is-valid,
+select.is-valid {
+  border-color: var(--success);
+}
+
+::placeholder {
+  color: var(--text-muted);
+  opacity: 0.7;
+}
+
+.student-entry {
+  display: flex;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.student-entry input {
+  flex-grow: 1;
+}
+
+.select-wrapper {
+  position: relative;
+}
+
+select {
+  appearance: none;
+  background-image: url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%2364748b%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M6%209l6%206%206-6%22%3E%3C%2Fpath%3E%3C%2Fsvg%3E');
+  background-repeat: no-repeat;
+  background-position: right 1rem center;
+  background-size: 1em;
+}
+
+select:invalid,
+select option[value=""] {
+  color: var(--text-muted);
+  opacity: 0.7;
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  font-size: 0.9rem;
+  border-radius: 8px;
+  padding: 0.6rem 1.2rem;
+  cursor: pointer;
+  transition: all 0.1s ease-in-out;
+  border: none;
+  font-family: var(--font-stack);
+}
+
+.btn:active { transform: translateY(1px); }
+
+.btn-primary {
+  background-color: var(--primary);
+  color: #ffffff;
+}
+
+.btn-primary:hover { background-color: var(--primary-hover); }
+
+.btn-secondary {
+  background-color: var(--secondary);
+  color: var(--text-main);
+  border: 1px solid var(--border-light);
+}
+
+.btn-secondary:hover { background-color: var(--secondary-hover); }
+
+.student-entry .btn {
+  padding: 0.5rem 1rem;
+  font-size: 0.85rem;
+}
+
+.submit-btn {
+  margin-top: 1rem;
+  width: 100%;
+  font-size: 1.1rem;
+  font-weight: 700;
+  padding: 1rem;
+}
+
+.error-banner {
+  color: var(--error);
+  background-color: rgba(239, 68, 68, 0.08);
+  padding: 1rem;
+  border-radius: 8px;
+  font-weight: 500;
+  font-size: 0.9rem;
+  text-align: center;
+  white-space: pre-line;
+  display: none;
+}
+
+.error-banner:not(:empty) {
+  display: block;
+  margin-bottom: 1rem;
+}
+
+.status-message {
+  margin-top: 1.5rem;
+  text-align: center;
+  font-weight: 600;
+  color: var(--primary);
+  display: none;
+}
+
+.status-message:not(:empty) {
+  display: block;
+}

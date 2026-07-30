@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bruce Outreach Academy - Student Enrollment 2026-2027</title>
+  <!-- Google Font - Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <div class="form-wrapper">
+    <!-- Premium Header Banner -->
+    <header class="form-header">
+      <div class="header-content">
+        <h1>Bruce Outreach Academy</h1>
+        <h2>Student Enrollment Form (2026–2027)</h2>
+        <div class="header-divider"></div>
+        <p class="banner-note">
+          <strong>Important:</strong> Full contact details (Name, Phone, and Email) are required for at least one parent or guardian (Mother OR Father). Fields marked with an asterisk (*) are required.
+        </p>
+      </div>
+    </header>
+    
+    <form id="registrationForm" novalidate>
+      
+      <!-- Group 1: Student Details -->
+      <fieldset class="form-group">
+        <legend class="group-legend">Student Details</legend>
+        
+        <div class="field">
+          <label for="studentName">Student Name(s) *</label>
+          <div id="studentContainer">
+            <div class="student-entry">
+              <input type="text" id="studentName" name="studentName" required placeholder="Alex Smith" />
+            </div>
+          </div>
+          <button type="button" class="btn btn-secondary" id="addStudentBtn">+ Add Another Student</button>
+        </div>
+        
+        <!-- Broken Out Address Fields -->
+        <div class="field">
+          <label for="addressLine1">Address Line 1 *</label>
+          <input type="text" id="addressLine1" required placeholder="123 Main Street" />
+        </div>
+
+        <div class="field">
+          <label for="addressLine2">Address Line 2 (Optional)</label>
+          <input type="text" id="addressLine2" placeholder="Apt 4B, Suite 100, etc." />
+        </div>
+
+        <div class="field-row">
+          <div class="field col-50">
+            <label for="city">City *</label>
+            <input type="text" id="city" required placeholder="Keyser" />
+          </div>
+
+          <div class="field col-25">
+            <label for="state">State *</label>
+            <div class="select-wrapper">
+              <select id="state" required>
+                <option value="" disabled selected hidden>State</option>
+                <option value="WV">WV</option>
+                <option value="MD">MD</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field col-25">
+            <label for="zipCode">Zip Code *</label>
+            <input type="text" id="zipCode" required pattern="^\d{5}$" placeholder="26726" maxlength="5" />
+          </div>
+        </div>
+
+        <!-- Mandatory County Field -->
+        <div class="field">
+          <label for="county">County *</label>
+          <div class="select-wrapper">
+            <select id="county" name="county" required>
+              <option value="" disabled selected hidden>-- Select County --</option>
+              <option value="Mineral">Mineral</option>
+              <option value="Allegany">Allegany</option>
+              <option value="Garrett">Garrett</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="childResidesWith">Child Resides With *</label>
+          <div class="select-wrapper">
+            <select id="childResidesWith" name="childResidesWith" required>
+              <option value="" disabled selected hidden>-- Select Relationship --</option>
+              <option value="Mother">Mother</option>
+              <option value="Father">Father</option>
+              <option value="Both Parents">Both Parents</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="pastorName">Pastor Name (Optional)</label>
+          <input type="text" id="pastorName" name="pastorName" placeholder="Marcus Vance" />
+        </div>
+      </fieldset>
+
+      <!-- Group 2: Parent / Guardian Details -->
+      <fieldset class="form-group">
+        <legend class="group-legend">Parent / Guardian Details</legend>
+        
+        <div class="field-row">
+          <div class="field col-50">
+            <label for="motherName">Mother Name</label>
+            <input type="text" id="motherName" name="motherName" placeholder="Jane Doe" />
+          </div>
+          <div class="field col-50">
+            <label for="fatherName">Father Name</label>
+            <input type="text" id="fatherName" name="fatherName" placeholder="John Doe" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="motherEmail">Mother Email</label>
+          <input type="email" id="motherEmail" name="motherEmail" placeholder="jane.doe@example.com" />
+        </div>
+
+        <div class="field">
+          <label for="fatherEmail">Father Email</label>
+          <input type="email" id="fatherEmail" name="fatherEmail" placeholder="john.doe@example.com" />
+        </div>
+
+        <div class="field-row">
+          <div class="field col-50">
+            <label for="motherPhone">Mother Phone</label>
+            <input type="tel" id="motherPhone" name="motherPhone" class="phone-input" pattern="^\(\d{3}\) \d{3}-\d{4}$" placeholder="(555) 123-4567" maxlength="14" />
+          </div>
+          <div class="field col-50">
+            <label for="fatherPhone">Father Phone</label>
+            <input type="tel" id="fatherPhone" name="fatherPhone" class="phone-input" pattern="^\(\d{3}\) \d{3}-\d{4}$" placeholder="(555) 123-4568" maxlength="14" />
+          </div>
+        </div>
+      </fieldset>
+
+      <div id="validationError" class="error-banner"></div>
+
+      <button type="submit" class="btn btn-primary submit-btn">Submit Enrollment</button>
+    </form>
+
+    <div id="formStatus" class="status-message"></div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
