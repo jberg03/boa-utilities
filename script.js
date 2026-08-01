@@ -5,7 +5,12 @@ const form = document.getElementById('registrationForm');
 const studentContainer = document.getElementById('studentContainer');
 const addStudentBtn = document.getElementById('addStudentBtn');
 const validationError = document.getElementById('validationError');
-const formStatus = document.getElementById('formStatus');
+const submitBtn = document.getElementById('submitBtn');
+
+// Modal Elements
+const confirmationModal = document.getElementById('confirmationModal');
+const enrolledStudentsList = document.getElementById('enrolledStudentsList');
+const closeModalBtn = document.getElementById('closeModalBtn');
 
 // Format Phone Numbers in real-time to (XXX) XXX-XXXX
 function formatPhoneNumber(input) {
@@ -67,11 +72,28 @@ addStudentBtn.addEventListener('click', () => {
   newInput.addEventListener('input', () => validateField(newInput));
 });
 
+// Close Modal Event Listener
+closeModalBtn.addEventListener('click', () => {
+  confirmationModal.classList.add('hidden');
+  form.reset();
+  
+  // Clear validation styling classes
+  form.querySelectorAll('.is-valid, .is-invalid').forEach(el => {
+    el.classList.remove('is-valid', 'is-invalid');
+  });
+
+  // Reset student inputs back to single input
+  studentContainer.innerHTML = `
+    <div class="student-entry">
+      <input type="text" name="studentName" required placeholder="Alex Smith" />
+    </div>
+  `;
+});
+
 // Comprehensive Form Validation and Submission Handler
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
   validationError.innerText = '';
-  formStatus.innerText = '';
 
   // Trigger visual validation states across all fields
   let isStandardValid = true;
@@ -140,7 +162,9 @@ form.addEventListener('submit', async (e) => {
     .map(input => input.value.trim())
     .filter(name => name.length > 0);
 
-  formStatus.innerText = `Submitting enrollment for ${studentNames.length} student(s)...`;
+  // Disable button during network request
+  submitBtn.disabled = true;
+  submitBtn.innerText = 'Submitting Enrollment...';
 
   try {
     const requests = studentNames.map(studentName => {
@@ -166,22 +190,22 @@ form.addEventListener('submit', async (e) => {
 
     await Promise.all(requests);
 
-    formStatus.innerText = 'Success! Enrollment registration complete.';
-    form.reset();
-    
-    // Clear validation styling classes
-    form.querySelectorAll('.is-valid, .is-invalid').forEach(el => {
-      el.classList.remove('is-valid', 'is-invalid');
+    // Populate modal with enrolled student names
+    enrolledStudentsList.innerHTML = '';
+    studentNames.forEach(name => {
+      const li = document.createElement('li');
+      li.innerText = name;
+      enrolledStudentsList.appendChild(li);
     });
 
-    // Reset student inputs back to single input
-    studentContainer.innerHTML = `
-      <div class="student-entry">
-        <input type="text" name="studentName" required placeholder="Alex Smith" />
-      </div>
-    `;
+    // Show confirmation modal
+    confirmationModal.classList.remove('hidden');
+
   } catch (err) {
     console.error('Submission Error:', err);
-    formStatus.innerText = 'Error submitting enrollment. Please try again.';
+    validationError.innerText = 'Error submitting enrollment. Please try again.';
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.innerText = 'Submit Enrollment';
   }
 });

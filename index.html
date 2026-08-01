@@ -145,10 +145,23 @@
 
       <div id="validationError" class="error-banner"></div>
 
-      <button type="submit" class="btn btn-primary submit-btn">Submit Enrollment</button>
+      <button type="submit" id="submitBtn" class="btn btn-primary submit-btn">Submit Enrollment</button>
     </form>
+  </div>
 
-    <div id="formStatus" class="status-message"></div>
+  <!-- Confirmation Modal Overlay -->
+  <div id="confirmationModal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-icon">✓</div>
+      <h2>Enrollment Successful!</h2>
+      <p class="modal-subtitle">The following student(s) have been successfully registered for the <strong>2026–2027</strong> academic year at Bruce Outreach Academy:</p>
+      
+      <ul id="enrolledStudentsList" class="enrolled-list">
+        <!-- Dynamically populated via JS -->
+      </ul>
+
+      <button type="button" id="closeModalBtn" class="btn btn-primary modal-btn">Submit Another Enrollment</button>
+    </div>
   </div>
 
   <script src="script.js"></script>
