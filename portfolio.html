@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bruce Outreach Academy - Portfolio Upload 2026-2027</title>
+  <!-- Google Font - Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <div class="form-wrapper">
+    <!-- Premium Header Banner -->
+    <header class="form-header">
+      <div class="header-content">
+        <h1>Bruce Outreach Academy</h1>
+        <h2>Portfolio Work Sample Upload (2026–2027)</h2>
+        <div class="header-divider"></div>
+        <p class="banner-note">
+          Upload photos or PDFs of completed work for the homeschool portfolio. Files are stored privately
+          and filed under your student's name.
+        </p>
+        <p class="header-note">
+          Use the <strong>same parent email</strong> you listed on the enrollment form — we use it to find
+          your student.
+        </p>
+        <p class="header-link"><a href="index.html">← Back to the enrollment form</a></p>
+      </div>
+    </header>
+
+    <form id="portfolioForm" novalidate>
+
+      <!-- Group 1: Who is uploading -->
+      <fieldset class="form-group">
+        <legend class="group-legend">Who is Uploading</legend>
+
+        <div class="field">
+          <label for="parentEmail">Parent / Guardian Email *</label>
+          <input type="email" id="parentEmail" name="parentEmail" required autocomplete="email"
+                 placeholder="jane.doe@example.com" />
+          <p class="hint">Must match the email on your enrollment form.</p>
+        </div>
+
+        <div class="field">
+          <label for="studentName">Student *</label>
+          <input type="text" id="studentName" name="studentName" required
+                 placeholder="Alex Smith" autocomplete="off" />
+          <p class="hint">Use the student's name as it appears on your enrollment form.</p>
+        </div>
+      </fieldset>
+
+      <!-- Group 2: What is being submitted -->
+      <fieldset class="form-group">
+        <legend class="group-legend">What Are You Submitting</legend>
+
+        <div class="field">
+          <label for="subject">Subject *</label>
+          <div class="select-wrapper">
+            <select id="subject" name="subject" required>
+              <option value="" disabled selected hidden>-- Select Subject --</option>
+              <option value="Bible">Bible</option>
+              <option value="Math">Math</option>
+              <option value="English">English / Language Arts</option>
+              <option value="Reading">Reading</option>
+              <option value="Writing">Writing</option>
+              <option value="Spelling">Spelling</option>
+              <option value="Handwriting">Handwriting</option>
+              <option value="Science">Science</option>
+              <option value="History">History / Social Studies</option>
+              <option value="Art">Art</option>
+              <option value="Music">Music</option>
+              <option value="Physical Education">Physical Education</option>
+              <option value="Field Trip">Field Trip</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="workDate">Date of Work (Optional)</label>
+          <input type="date" id="workDate" name="workDate" />
+          <p class="hint">Leave blank if you are uploading today's work.</p>
+        </div>
+
+        <div class="field">
+          <label for="notes">Notes (Optional)</label>
+          <textarea id="notes" name="notes" rows="3"
+                    placeholder="Fraction unit assessment, oral narration of chapter 4, etc."></textarea>
+        </div>
+      </fieldset>
+
+      <!-- Group 3: Files -->
+      <fieldset class="form-group">
+        <legend class="group-legend">Photos &amp; Documents</legend>
+
+        <input type="file" id="fileInput" name="files" class="visually-hidden"
+               accept="image/*,application/pdf" multiple />
+
+        <label for="fileInput" id="dropzone" class="dropzone">
+          <span class="dropzone-icon">+</span>
+          <span class="dropzone-title">Tap to choose photos or PDFs</span>
+          <span class="dropzone-sub">You can select several files at once, or drag them here</span>
+        </label>
+
+        <ul id="fileList" class="file-list"></ul>
+
+        <p class="hint">
+          Photos are automatically resized before uploading. Maximum 8&nbsp;MB per file.
+          Accepted: JPG, PNG, HEIC, WebP, GIF, PDF.
+        </p>
+      </fieldset>
+
+      <div id="statusRegion" class="status-region" role="status" aria-live="polite"></div>
+      <div id="validationError" class="error-banner"></div>
+
+      <button type="submit" id="uploadBtn" class="btn btn-primary submit-btn">Upload Work Samples</button>
+    </form>
+  </div>
+
+  <!-- Upload Summary Modal -->
+  <div id="uploadModal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-icon" id="modalIcon">✓</div>
+      <h2 id="modalTitle">Upload Complete!</h2>
+      <p class="modal-subtitle" id="modalSubtitle"></p>
+
+      <ul id="resultList" class="enrolled-list">
+        <!-- Dynamically populated via JS -->
+      </ul>
+
+      <button type="button" id="closeModalBtn" class="btn btn-primary modal-btn">Done</button>
+    </div>
+  </div>
+
+  <script src="portfolio.js"></script>
+</body>
+</html>
