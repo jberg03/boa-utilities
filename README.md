@@ -117,13 +117,18 @@ transcript). The reviewer completes the evaluation columns in the spreadsheet af
    - `MEET_LINK` — the standing Google Meet link emailed to families who choose a virtual
      review. Leave the `PASTE_` placeholder to fall back to "Your Google Meet link will be
      emailed to you before the review."
+   - `REVIEW_TEMPLATE_ID` (optional) — a Google Doc template ID. Easier: leave the
+     placeholder and run `createReviewTemplateDoc()` once (step 5) — it creates a starter
+     template and saves the ID automatically.
+   - `CALENDAR_ID` (optional) — calendar to put review events on. Leave blank to use your
+     default calendar.
 
 ### 2. Deploy as a web app
 
 1. **Deploy → New deployment → Web app**.
 2. **Execute as:** *Me*.
 3. **Who has access:** *Anyone* (the page validates the parent email itself).
-4. Authorize when prompted (Drive, Sheets, and Gmail scopes).
+4. Authorize when prompted (Drive, Sheets, Gmail, Calendar, and Docs scopes).
 5. Copy the **`/exec`** URL.
 
 ### 3. Connect the page
@@ -149,15 +154,36 @@ Slots are written to the **Review Slots** tab (`Slot ID`, `Date`, `Start Time`, 
 Re-running for the same day skips slots that already exist. Each slot holds **one booking**.
 Use `showUpcomingReviewSlots()` to check open slots.
 
-### 5. Test
+### 5. Create the review document template
+
+Run `createReviewTemplateDoc()` from the Apps Script editor once. It creates a Google Doc
+named **BOA Review Form Template** in your Drive, fills it with the parent fields and a
+blank Evaluation section, and stores its ID in the script properties — new bookings will
+copy it into `BOA Reviews 2026-2027/<Student>/` and replace the placeholders.
+
+You can edit the generated Doc (wording, spacing, your own evaluation prompts) — just keep
+the `{{PLACEHOLDER}}` tags intact:
+
+`{{STUDENT_NAME}}`, `{{GRADE_LEVEL}}`, `{{PARENT_NAME}}`, `{{PARENT_EMAIL}}`, `{{PHONE}}`,
+`{{REVIEW_DATE}}`, `{{REVIEW_TIME}}`, `{{FORMAT}}`, `{{MEET_LINK}}`, `{{CURRICULUM}}`,
+`{{TRANSCRIPT_SUMMARY}}`, `{{TRANSCRIPT_DETAILS}}`
+
+If you already have your own template Doc, paste its ID into `CONFIG.REVIEW_TEMPLATE_ID`
+instead of running the helper. The script only clones and fills the template — the
+reviewer completes the evaluation section in the student's copy.
+
+### 6. Test
 
 Open `review.html`, submit a request using an email from the enrollment form, and confirm:
 
 - the row appears in the **Review Requests** tab with the evaluation columns left blank
 - the booked slot disappears from the slot picker for the next visitor
 - the parent receives a confirmation email; remote bookings include the Google Meet link
+- an event appears on your calendar for the slot, with the parent added as a guest
 - an uploaded transcript appears in Drive under `BOA Transcripts 2026-2027/<Student>/`
 - form-style transcript entries appear in the **Transcript Entries** tab
+- a filled review Doc appears under `BOA Reviews 2026-2027/<Student>/` with the parent's
+  answers (and its link is in the **Review Doc** column)
 
 ---
 
@@ -177,12 +203,14 @@ One row per booking. The parent fills the first half:
 
 `Timestamp`, `Slot ID`, `Review Date`, `Start Time`, `End Time`, `Format`, `Meet Link`,
 `Parent Name`, `Parent Email`, `Phone`, `Student`, `Grade Level`, `Curriculum`,
-`Transcript Mode`, `Transcript File`
+`Transcript Mode`, `Transcript File`, `Review Doc`
 
 After the review, the reviewer fills the evaluation half directly in the sheet:
 
 `Subjects Reviewed`, `Progress Assessment`, `Narrative Comments`, `Recommendation`,
 `Reviewer Name`, `Review Completed Date`
+
+(The same evaluation section also appears blank in the student's cloned review Doc.)
 
 ### `Transcript Entries`
 
@@ -200,6 +228,32 @@ BOA Transcripts 2026-2027/        ← CONFIG.TRANSCRIPTS_FOLDER_NAME
 
 Transcripts are kept permanently and are separate from the portfolio work-example folders.
 Use `showTranscriptsFolder()` from the editor to print the transcripts folder link.
+
+### Review documents
+
+```
+BOA Reviews 2026-2027/           ← CONFIG.REVIEWS_FOLDER_NAME
+  └── Alex Smith/
+        └── Alex_Smith_Review_2026-12-20
+```
+
+Each booking copies the template Doc into the student's folder and fills in the parent's
+half of the form (details, schedule, format/Meet link, curriculum, transcript summary and
+course rows). The evaluation section is left blank for the reviewer. The Doc link is saved
+in the **Review Doc** column of `Review Requests`. Use `showReviewsFolder()` from the editor
+to print the reviews folder link.
+
+### Calendar + email behaviour
+
+- Each booking creates an event on your default Google Calendar (or `CONFIG.CALENDAR_ID`)
+  for the slot, with the parent added as a guest so Google Calendar sends them an invitation.
+  The event description includes the parent/student details, curriculum, Meet link, and
+  review Doc link.
+- The parent also receives the confirmation email (with the Google Meet link if virtual),
+  and `ADMIN_EMAIL` receives the booking notification with links to the calendar event and
+  review Doc.
+- Calendar events and review Doc creation are best-effort: if either fails, the booking is
+  still saved and the confirmation still sends.
 
 ### Scheduling + draft behaviour
 

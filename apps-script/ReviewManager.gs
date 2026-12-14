@@ -33,11 +33,16 @@
  *        Who has access:  Anyone
  *   4. Copy the /exec URL into REVIEW_SCRIPT_URL in review.js.
  *   5. Run createReviewSlots() from the editor to publish bookable slots.
+ *   6. Optional: run createReviewTemplateDoc() once to generate a Google Doc
+ *      review template. Each booking is copied into BOA Reviews/<Student>/ and
+ *      pre-filled with the parent's answers for the reviewer to complete.
  *
  * ADMIN HELPERS (run manually from the script editor — top toolbar "Run"):
  *   - createReviewSlots()       publish review-day time slots
+ *   - createReviewTemplateDoc() create a starter review document template
  *   - showUpcomingReviewSlots() print open slots (debugging)
  *   - showTranscriptsFolder()   print the transcripts folder link
+ *   - showReviewsFolder()       print the filled-in review documents folder link
  */
 
 const CONFIG = {
@@ -54,6 +59,17 @@ const CONFIG = {
 
   // Top-level Drive folder for transcript documents (kept permanently).
   TRANSCRIPTS_FOLDER_NAME: 'BOA Transcripts 2026-2027',
+
+  // Top-level Drive folder for filled-in review documents (one per booking).
+  REVIEWS_FOLDER_NAME: 'BOA Reviews 2026-2027',
+
+  // Google Doc template for the review write-up. Either run
+  // createReviewTemplateDoc() once (it stores the ID automatically) or paste a
+  // template doc ID here. Leave the PASTE_ placeholder to skip doc creation.
+  REVIEW_TEMPLATE_ID: 'PASTE_REVIEW_DOC_TEMPLATE_ID_HERE',
+
+  // Calendar to put review events on. Leave blank to use your default calendar.
+  CALENDAR_ID: '',
 
   // Reject requests whose student name does not match an enrolled student for that email.
   STRICT_STUDENT_MATCH: true,
@@ -80,7 +96,7 @@ const SLOT_HEADERS = ['Slot ID', 'Date', 'Start Time', 'End Time'];
 const REQUEST_HEADERS = [
   'Timestamp', 'Slot ID', 'Review Date', 'Start Time', 'End Time', 'Format', 'Meet Link',
   'Parent Name', 'Parent Email', 'Phone', 'Student', 'Grade Level', 'Curriculum',
-  'Transcript Mode', 'Transcript File',
+  'Transcript Mode', 'Transcript File', 'Review Doc',
   // Evaluation half — filled in by the reviewer after the review.
   'Subjects Reviewed', 'Progress Assessment', 'Narrative Comments', 'Recommendation',
   'Reviewer Name', 'Review Completed Date'
@@ -316,6 +332,8 @@ function handleBooking_(body) {
   const transcriptUpload = prepareTranscriptDocument_(transcript, studentName, email, body);
 
   let booked = false;
+  let requestsSheet = null;
+  let requestRowNumber = 0;
   try {
     const lock = LockService.getScriptLock();
     lock.waitLock(15000);
@@ -324,11 +342,12 @@ function handleBooking_(body) {
       if (bookedNow[slotId]) {
         throw new Error('That review time was just taken. Please pick another slot.');
       }
-      const requestsSheet = getOrCreateSheet_(ss, CONFIG.REQUESTS_SHEET, REQUEST_HEADERS);
+      requestsSheet = getOrCreateSheet_(ss, CONFIG.REQUESTS_SHEET, REQUEST_HEADERS);
       const meetLink = format === 'google-meet' ? configuredMeetLink_() : '';
       const row = buildRequestRow_(body, email, parentName, phone, gradeLevel, curriculum,
         format, meetLink, studentName, slot, transcript, transcriptUpload);
       requestsSheet.appendRow(row);
+      requestRowNumber = requestsSheet.getLastRow();
 
       if (transcript.mode === 'form' && transcript.rows.length) {
         const entriesSheet = getOrCreateSheet_(ss, CONFIG.TRANSCRIPTS_SHEET, TRANSCRIPT_HEADERS);
@@ -356,8 +375,25 @@ function handleBooking_(body) {
     throw new Error('The review could not be scheduled. Please try again.');
   }
 
-  const emailResult = sendBookingEmails_(body, email, parentName, phone, gradeLevel, curriculum,
+  // Both of these are best-effort: a failure here still keeps the booking.
+  const reviewDoc = createReviewDocument_(email, parentName, phone, gradeLevel, curriculum,
     format, studentName, slot, transcript, transcriptUpload);
+  if (reviewDoc && reviewDoc.url && requestsSheet) {
+    const docCol = REQUEST_HEADERS.indexOf('Review Doc') + 1;
+    if (docCol > 0) {
+      try {
+        requestsSheet.getRange(requestRowNumber, docCol).setValue(reviewDoc.url);
+      } catch (err) {
+        Logger.log('Could not add review doc link to row %s: %s', requestRowNumber, err);
+      }
+    }
+  }
+
+  const calendarEvent = createCalendarEvent_(email, parentName, phone, gradeLevel, curriculum,
+    format, studentName, slot, transcript, transcriptUpload, reviewDoc);
+
+  const emailResult = sendBookingEmails_(body, email, parentName, phone, gradeLevel, curriculum,
+    format, studentName, slot, transcript, transcriptUpload, reviewDoc, calendarEvent);
 
   return {
     ok: true,
@@ -372,6 +408,9 @@ function handleBooking_(body) {
       meetLink: format === 'google-meet' ? configuredMeetLink_() : '',
       transcriptMode: transcript.mode,
       transcriptFileName: transcriptUpload ? transcriptUpload.fileName : '',
+      reviewDocUrl: reviewDoc ? reviewDoc.url : '',
+      calendarCreated: !!calendarEvent,
+      calendarEventLink: calendarEvent ? calendarEvent.url : '',
       emailSent: emailResult.parentSent,
       adminEmailSent: emailResult.adminSent
     }
@@ -520,7 +559,7 @@ function buildTranscriptFileName_(originalName, mimeType) {
 /* ------------------------------------------------------------------ */
 
 function sendBookingEmails_(body, email, parentName, phone, gradeLevel, curriculum,
-  format, studentName, slot, transcript, transcriptUpload) {
+  format, studentName, slot, transcript, transcriptUpload, reviewDoc, calendarEvent) {
   const result = { parentSent: false, adminSent: false };
   const when = slot.date + ' from ' + slot.start + ' to ' + slot.end;
   const meetLink = format === 'google-meet' ? configuredMeetLink_() : '';
@@ -545,7 +584,12 @@ function sendBookingEmails_(body, email, parentName, phone, gradeLevel, curricul
     '',
     'Grade level: ' + gradeLevel,
     'Curriculum: ' + curriculum,
-    'Transcript: ' + transcriptSummary_(transcript, transcriptUpload),
+    'Transcript: ' + transcriptSummary_(transcript, transcriptUpload)
+  );
+  if (calendarEvent) {
+    parentLines.push('', 'A calendar invitation has been sent to ' + email + '.');
+  }
+  parentLines.push(
     '',
     'The reviewer will complete the evaluation after your review. Work examples are deleted',
     'after reviews are finished; transcripts and reviews are kept.',
@@ -577,6 +621,8 @@ function sendBookingEmails_(body, email, parentName, phone, gradeLevel, curricul
       'Format: ' + formatLabel
     ];
     if (meetLink) adminLines.push('Google Meet link: ' + meetLink);
+    if (calendarEvent && calendarEvent.url) adminLines.push('Calendar event: ' + calendarEvent.url);
+    if (reviewDoc && reviewDoc.url) adminLines.push('Review document: ' + reviewDoc.url);
     adminLines.push(
       'Curriculum: ' + curriculum,
       'Transcript: ' + transcriptSummary_(transcript, transcriptUpload),
@@ -608,6 +654,197 @@ function transcriptSummary_(transcript, transcriptUpload) {
       (transcript.rows.length === 1 ? ' course' : ' courses');
   }
   return 'Will provide later';
+}
+
+function buildTranscriptDetails_(transcript, transcriptUpload) {
+  if (transcript.mode === 'document') {
+    if (transcriptUpload && transcriptUpload.url) {
+      return 'Transcript document: ' + transcriptUpload.url;
+    }
+    return 'Transcript document uploaded.';
+  }
+  if (transcript.mode === 'form' && transcript.rows.length) {
+    return transcript.rows.map(function (row) {
+      const parts = [row.course];
+      if (row.grade) parts.push('Grade: ' + row.grade);
+      if (row.progress) parts.push('Progress: ' + row.progress);
+      return parts.join(' — ');
+    }).join('; ');
+  }
+  return 'Transcript will be provided later.';
+}
+
+/* ------------------------------------------------------------------ */
+/* Review document (Google Doc cloned from a template)                */
+/* ------------------------------------------------------------------ */
+
+function createReviewDocument_(email, parentName, phone, gradeLevel, curriculum,
+  format, studentName, slot, transcript, transcriptUpload) {
+  const templateId = configuredTemplateId_();
+  if (!templateId) return null;
+
+  try {
+    const templateFile = DriveApp.getFileById(templateId);
+    const root = getOrCreateReviewsRootFolder_();
+    const studentFolder = getOrCreateChildFolder_(root, sanitizeSegment_(studentName));
+    const fileName = uniqueFileName_(studentFolder, buildReviewDocName_(studentName, slot.date));
+    const copy = templateFile.makeCopy(fileName, studentFolder);
+
+    const doc = DocumentApp.openById(copy.getId());
+    const meetLink = format === 'google-meet' ? configuredMeetLink_() : '';
+    const replacements = [
+      ['{{PARENT_NAME}}', parentName],
+      ['{{PARENT_EMAIL}}', email],
+      ['{{PHONE}}', phone],
+      ['{{STUDENT_NAME}}', studentName],
+      ['{{GRADE_LEVEL}}', gradeLevel],
+      ['{{CURRICULUM}}', String(curriculum || '').replace(/\s+/g, ' ').trim()],
+      ['{{REVIEW_DATE}}', slot.date],
+      ['{{REVIEW_TIME}}', slot.start + ' – ' + slot.end],
+      ['{{FORMAT}}', format === 'google-meet' ? 'Google Meet (virtual)' : 'In person'],
+      ['{{MEET_LINK}}', format === 'google-meet'
+        ? (meetLink || 'Will be emailed before the review')
+        : 'Bruce Outreach Academy'],
+      ['{{TRANSCRIPT_SUMMARY}}', transcriptSummary_(transcript, transcriptUpload)],
+      ['{{TRANSCRIPT_DETAILS}}', buildTranscriptDetails_(transcript, transcriptUpload)]
+    ];
+    replaceDocText_(doc, replacements);
+    doc.saveAndClose();
+
+    return {
+      id: copy.getId(),
+      fileName: fileName,
+      url: copy.getUrl()
+    };
+  } catch (err) {
+    Logger.log('Could not create review document for %s: %s', studentName, err);
+    return null;
+  }
+}
+
+function buildReviewDocName_(studentName, date) {
+  const base = sanitizeSegment_(studentName).replace(/\s+/g, '_').slice(0, 50);
+  return (base || 'Student') + '_Review_' + date;
+}
+
+function replaceDocText_(doc, replacements) {
+  const targets = [doc.getBody()];
+  const sections = typeof doc.getSections === 'function' ? doc.getSections() : [];
+  sections.forEach(function (section) {
+    try {
+      const header = section.getHeader();
+      if (header) targets.push(header);
+    } catch (ignore) {}
+    try {
+      const footer = section.getFooter();
+      if (footer) targets.push(footer);
+    } catch (ignore) {}
+  });
+
+  targets.forEach(function (target) {
+    replacements.forEach(function (pair) {
+      if (pair[1] === undefined || pair[1] === null) return;
+      target.replaceText(escapeRegexLiteral_(pair[0]), String(pair[1]));
+    });
+  });
+}
+
+function escapeRegexLiteral_(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function configuredTemplateId_() {
+  const props = PropertiesService.getScriptProperties();
+  const stored = props.getProperty('REVIEW_TEMPLATE_ID');
+  if (stored) return stored;
+  const configured = String(CONFIG.REVIEW_TEMPLATE_ID || '').trim();
+  if (configured && configured.indexOf('PASTE_') !== 0) return configured;
+  return '';
+}
+
+function getOrCreateReviewsRootFolder_() {
+  const props = PropertiesService.getScriptProperties();
+  const storedId = props.getProperty('REVIEWS_ROOT_FOLDER_ID');
+  if (storedId) {
+    try {
+      return DriveApp.getFolderById(storedId);
+    } catch (err) {
+      props.deleteProperty('REVIEWS_ROOT_FOLDER_ID');
+    }
+  }
+  const existing = DriveApp.getFoldersByName(CONFIG.REVIEWS_FOLDER_NAME);
+  const folder = existing.hasNext() ? existing.next() : DriveApp.createFolder(CONFIG.REVIEWS_FOLDER_NAME);
+  props.setProperty('REVIEWS_ROOT_FOLDER_ID', folder.getId());
+  return folder;
+}
+
+/* ------------------------------------------------------------------ */
+/* Calendar event                                                     */
+/* ------------------------------------------------------------------ */
+
+function createCalendarEvent_(email, parentName, phone, gradeLevel, curriculum,
+  format, studentName, slot, transcript, transcriptUpload, reviewDoc) {
+  try {
+    const start = parseSlotDateTime_(slot.date, slot.start);
+    const end = parseSlotDateTime_(slot.date, slot.end);
+    if (!start || !end) return null;
+
+    const meetLink = format === 'google-meet' ? configuredMeetLink_() : '';
+    const formatLabel = format === 'google-meet' ? 'Google Meet (virtual)' : 'In person';
+
+    const descriptionLines = [
+      'Student: ' + studentName,
+      'Grade level: ' + gradeLevel,
+      'Parent: ' + parentName + ' <' + email + '>',
+      'Phone: ' + phone,
+      'Curriculum: ' + curriculum,
+      'Format: ' + formatLabel
+    ];
+    if (meetLink) descriptionLines.push('Google Meet link: ' + meetLink);
+    descriptionLines.push('Transcript: ' + transcriptSummary_(transcript, transcriptUpload));
+    if (reviewDoc && reviewDoc.url) descriptionLines.push('Review document: ' + reviewDoc.url);
+    descriptionLines.push(
+      '',
+      'Work examples are deleted after reviews are finished. Transcripts and reviews are kept.'
+    );
+
+    const options = {
+      description: descriptionLines.join('\n'),
+      location: format === 'google-meet' ? (meetLink || 'Google Meet') : 'Bruce Outreach Academy',
+      guests: email,
+      sendInvites: true
+    };
+
+    const event = configuredCalendar_().createEvent('BOA Review: ' + studentName, start, end, options);
+    return {
+      id: event.getId(),
+      url: typeof event.getHtmlLink === 'function' ? event.getHtmlLink() : ''
+    };
+  } catch (err) {
+    Logger.log('Could not create calendar event for %s: %s', studentName, err);
+    return null;
+  }
+}
+
+function parseSlotDateTime_(date, time) {
+  const dm = String(date || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const tm = normalizeTime_(String(time || '')).match(/^(\d{2}):(\d{2})$/);
+  if (!dm || !tm) return null;
+  return new Date(
+    parseInt(dm[1], 10),
+    parseInt(dm[2], 10) - 1,
+    parseInt(dm[3], 10),
+    parseInt(tm[1], 10),
+    parseInt(tm[2], 10),
+    0
+  );
+}
+
+function configuredCalendar_() {
+  const id = String(CONFIG.CALENDAR_ID || '').trim();
+  if (!id || id.indexOf('PASTE_') === 0) return CalendarApp.getDefaultCalendar();
+  const calendar = CalendarApp.getCalendarById(id);
+  return calendar || CalendarApp.getDefaultCalendar();
 }
 
 /* ------------------------------------------------------------------ */
@@ -881,6 +1118,80 @@ function showUpcomingReviewSlots() {
 function showTranscriptsFolder() {
   const root = getOrCreateRootFolder_();
   Browser.msgBox('Transcripts folder', root.getUrl(), Browser.Buttons.OK);
+}
+
+function showReviewsFolder() {
+  const root = getOrCreateReviewsRootFolder_();
+  Browser.msgBox('Reviews folder', root.getUrl(), Browser.Buttons.OK);
+}
+
+/**
+ * Create a starter Google Doc review template and remember its ID for new
+ * bookings. Edit the generated Doc in Drive to change wording/layout — keep
+ * the {{PLACEHOLDER}} tags so the script can fill them in.
+ *
+ * Placeholders: {{STUDENT_NAME}}, {{GRADE_LEVEL}}, {{PARENT_NAME}},
+ * {{PARENT_EMAIL}}, {{PHONE}}, {{REVIEW_DATE}}, {{REVIEW_TIME}}, {{FORMAT}},
+ * {{MEET_LINK}}, {{CURRICULUM}}, {{TRANSCRIPT_SUMMARY}}, {{TRANSCRIPT_DETAILS}}.
+ */
+function createReviewTemplateDoc() {
+  const doc = DocumentApp.create('BOA Review Form Template');
+  const body = doc.getBody();
+  body.clear();
+
+  const title = body.appendParagraph('Bruce Outreach Academy — Portfolio Review');
+  title.setHeading(DocumentApp.ParagraphHeading.HEADING1);
+  body.appendParagraph('Reviewer: complete the Evaluation section after the review.');
+
+  body.appendParagraph('Student: {{STUDENT_NAME}}');
+  body.appendParagraph('Grade Level: {{GRADE_LEVEL}}');
+  body.appendParagraph('Parent / Guardian: {{PARENT_NAME}}');
+  body.appendParagraph('Email: {{PARENT_EMAIL}}');
+  body.appendParagraph('Phone: {{PHONE}}');
+  body.appendParagraph('Review Date: {{REVIEW_DATE}}');
+  body.appendParagraph('Review Time: {{REVIEW_TIME}}');
+  body.appendParagraph('Format: {{FORMAT}}');
+  body.appendParagraph('Location / Meet Link: {{MEET_LINK}}');
+
+  const curriculumHeading = body.appendParagraph('Curriculum Used');
+  curriculumHeading.setHeading(DocumentApp.ParagraphHeading.HEADING2);
+  body.appendParagraph('{{CURRICULUM}}');
+
+  const transcriptHeading = body.appendParagraph('Transcript');
+  transcriptHeading.setHeading(DocumentApp.ParagraphHeading.HEADING2);
+  body.appendParagraph('{{TRANSCRIPT_SUMMARY}}');
+  body.appendParagraph('{{TRANSCRIPT_DETAILS}}');
+
+  const evaluationHeading = body.appendParagraph('Evaluation (completed by reviewer)');
+  evaluationHeading.setHeading(DocumentApp.ParagraphHeading.HEADING2);
+  body.appendParagraph('Subjects Reviewed:');
+  body.appendParagraph('');
+  body.appendParagraph('Progress Assessment:');
+  body.appendParagraph('');
+  body.appendParagraph('Narrative Comments:');
+  body.appendParagraph('');
+  body.appendParagraph('Recommendation:');
+  body.appendParagraph('');
+  body.appendParagraph('Reviewer Name:');
+  body.appendParagraph('Review Completed Date:');
+
+  body.appendParagraph('');
+  body.appendParagraph(
+    'Work examples are deleted after reviews are finished. Transcripts and reviews are kept.'
+  );
+
+  doc.saveAndClose();
+
+  const file = DriveApp.getFileById(doc.getId());
+  PropertiesService.getScriptProperties().setProperty('REVIEW_TEMPLATE_ID', file.getId());
+
+  Browser.msgBox(
+    'Review template created',
+    'New bookings will copy this template into the student\'s folder and fill in the parent\'s '
+      + 'answers.\n\nYou can edit the Doc to customize the wording — keep the {{PLACEHOLDER}} tags.\n\n'
+      + file.getUrl(),
+    Browser.Buttons.OK
+  );
 }
 
 function timeToMinutes_(hhmm) {
