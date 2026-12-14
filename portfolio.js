@@ -1,6 +1,6 @@
 // Replace with the /exec URL from the Apps Script "Portfolio Uploader" deployment.
 // See README.md → "Deploy the Apps Script".
-const PORTFOLIO_SCRIPT_URL = 'PASTE_PORTFOLIO_WEB_APP_URL_HERE';
+const PORTFOLIO_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzBQamSb7T_GzKQ2wd8u2weGxJ1dOGd9KAT3ZSNCQ1ZcXis9MaLZ3btC0In42MHNoMR/exec';
 
 const MAX_FILE_BYTES = 8 * 1024 * 1024;   // keep in sync with CONFIG.MAX_FILE_MB
 const MAX_DIMENSION = 1600;               // longest edge after resizing
