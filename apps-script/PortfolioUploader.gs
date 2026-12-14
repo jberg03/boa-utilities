@@ -36,7 +36,14 @@ const CONFIG = {
   // https://docs.google.com/spreadsheets/d/<THIS_PART>/edit
   SPREADSHEET_ID: 'PASTE_ENROLLMENT_SPREADSHEET_ID_HERE',
 
-  // Top-level Drive folder. Change the year each school year if you want clean separation.
+  // Optional: exact Drive folder ID for the portfolio root folder. When set it
+  // takes precedence over ROOT_FOLDER_NAME — use this if you have multiple
+  // folders with similar names. Find the ID in the folder's Drive URL:
+  // https://drive.google.com/drive/folders/<THIS_PART>
+  ROOT_FOLDER_ID: '',
+
+  // Top-level Drive folder name, used only when ROOT_FOLDER_ID is blank.
+  // Change the year each school year if you want clean separation.
   ROOT_FOLDER_NAME: 'BOA Portfolio 2026-2027',
 
   // Give the uploading family view access to their own student's folder.
@@ -309,6 +316,14 @@ function normalizeName_(value) {
 
 function getOrCreateRootFolder_() {
   const props = PropertiesService.getScriptProperties();
+  const configuredId = String(CONFIG.ROOT_FOLDER_ID || '').trim();
+  if (configuredId && configuredId.indexOf('PASTE_') !== 0) {
+    try {
+      return DriveApp.getFolderById(configuredId);
+    } catch (err) {
+      throw new Error('The portfolio root folder could not be opened. Check CONFIG.ROOT_FOLDER_ID.');
+    }
+  }
   const storedId = props.getProperty('ROOT_FOLDER_ID');
   if (storedId) {
     try {
