@@ -32,13 +32,15 @@
  *        Execute as:      Me
  *        Who has access:  Anyone
  *   4. Copy the /exec URL into REVIEW_SCRIPT_URL in review.js.
- *   5. Run createReviewSlots() from the editor to publish bookable slots.
+ *   5. Add review days to CONFIG.REVIEW_DAYS, then run createReviewSlots() from
+ *      the editor to publish bookable slots.
  *   6. Optional: run createReviewTemplateDoc() once to generate a Google Doc
  *      review template. Each booking is copied into BOA Reviews/<Student>/ and
  *      pre-filled with the parent's answers for the reviewer to complete.
  *
- * ADMIN HELPERS (run manually from the script editor — top toolbar "Run"):
- *   - createReviewSlots()       publish review-day time slots
+ * ADMIN HELPERS (run manually from the script editor — top toolbar "Run";
+ * results appear in the Execution log, bottom of the editor):
+ *   - createReviewSlots()       publish slots listed in CONFIG.REVIEW_DAYS
  *   - createReviewTemplateDoc() create a starter review document template
  *   - showUpcomingReviewSlots() print open slots (debugging)
  *   - showTranscriptsFolder()   print the transcripts folder link
@@ -79,6 +81,12 @@ const CONFIG = {
 
   // Calendar to put review events on. Leave blank to use your default calendar.
   CALENDAR_ID: '',
+
+  // Review days to publish when you run createReviewSlots(). Add one entry per
+  // day, save the file, then run createReviewSlots() from the editor:
+  //   { date: '2026-12-20', start: '09:00', end: '12:00', slotMinutes: 30 }
+  // Existing slots are skipped, so re-running is safe.
+  REVIEW_DAYS: [],
 
   // Reject requests whose student name does not match an enrolled student for that email.
   STRICT_STUDENT_MATCH: true,
@@ -1201,51 +1209,23 @@ function jsonResponse_(payload) {
 /* ------------------------------------------------------------------ */
 
 /**
- * Publish bookable review slots.
- * Prompts for date (YYYY-MM-DD), start time (e.g. 09:00), end time (e.g. 12:00),
- * and slot length in minutes. Existing slot IDs are skipped, so re-running is safe.
+ * Publish bookable review slots from CONFIG.REVIEW_DAYS.
+ *
+ * Add entries to CONFIG.REVIEW_DAYS (date: 'YYYY-MM-DD', start: '09:00',
+ * end: '12:00', slotMinutes: 30), save, then run this function. Existing slot
+ * IDs are skipped, so re-running is safe. The result is written to the
+ * Execution log (Logger.log) and returned.
+ *
+ * Optional argument `days` lets you pass the array directly if running another
+ * helper; normal editor runs use CONFIG.REVIEW_DAYS.
  */
-function createReviewSlots() {
-  const date = String(Browser.inputBox(
-    'Review day', 'Date (YYYY-MM-DD):', Browser.Buttons.OK_CANCEL) || '').trim();
-  if (!date || date === 'cancel') return;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-    Browser.msgBox('Invalid date — use YYYY-MM-DD (e.g. 2026-12-20).', Browser.Buttons.OK);
-    return;
-  }
-
-  const startRaw = String(Browser.inputBox(
-    'Review day', 'Start time (e.g. 09:00 or 9:00 AM):', Browser.Buttons.OK_CANCEL) || '').trim();
-  if (!startRaw || startRaw === 'cancel') return;
-  const start = normalizeTime_(startRaw);
-  if (!start) {
-    Browser.msgBox('Invalid start time.', Browser.Buttons.OK);
-    return;
-  }
-
-  const endRaw = String(Browser.inputBox(
-    'Review day', 'End time (e.g. 12:00 or 12:00 PM):', Browser.Buttons.OK_CANCEL) || '').trim();
-  if (!endRaw || endRaw === 'cancel') return;
-  const end = normalizeTime_(endRaw);
-  if (!end) {
-    Browser.msgBox('Invalid end time.', Browser.Buttons.OK);
-    return;
-  }
-
-  const lengthRaw = String(Browser.inputBox(
-    'Review day', 'Slot length in minutes (e.g. 30):', Browser.Buttons.OK_CANCEL) || '').trim();
-  if (!lengthRaw || lengthRaw === 'cancel') return;
-  const length = parseInt(lengthRaw, 10);
-  if (!length || length < 10 || length > 240) {
-    Browser.msgBox('Slot length must be between 10 and 240 minutes.', Browser.Buttons.OK);
-    return;
-  }
-
-  const startMin = timeToMinutes_(start);
-  const endMin = timeToMinutes_(end);
-  if (endMin <= startMin) {
-    Browser.msgBox('End time must be after start time.', Browser.Buttons.OK);
-    return;
+function createReviewSlots(days) {
+  const configs = Array.isArray(days) ? days : CONFIG.REVIEW_DAYS;
+  if (!Array.isArray(configs) || configs.length === 0) {
+    return logResult_('Review slots',
+      'No review days configured. Add entries to CONFIG.REVIEW_DAYS ' +
+      '(e.g. { date: \'2026-12-20\', start: \'09:00\', end: \'12:00\', slotMinutes: 30 }), ' +
+      'save, and run createReviewSlots() again.');
   }
 
   const ss = openSpreadsheet_();
@@ -1254,23 +1234,70 @@ function createReviewSlots() {
   readSlotRows_(ss).forEach(function (s) { existing[s.id] = true; });
 
   let added = 0;
-  for (let m = startMin; m + length <= endMin; m += length) {
-    const s = pad2_(Math.floor(m / 60)) + ':' + pad2_(m % 60);
-    const e = pad2_(Math.floor((m + length) / 60)) + ':' + pad2_((m + length) % 60);
-    const id = date + '-' + s.replace(':', '');
-    if (existing[id]) continue;
-    sheet.appendRow([id, date, s, e]);
-    existing[id] = true;
-    added++;
-  }
+  let skipped = 0;
+  const errors = [];
 
-  Browser.msgBox(
-    'Review slots',
-    added === 0
-      ? 'No new slots were added — those slots already exist.'
-      : 'Added ' + added + ' slot(s) for ' + date + ' to "' + CONFIG.SLOTS_SHEET + '".',
-    Browser.Buttons.OK
-  );
+  configs.forEach(function (cfg) {
+    const date = String(cfg && cfg.date || '').trim();
+    const start = normalizeTime_(String(cfg && cfg.start || ''));
+    const end = normalizeTime_(String(cfg && cfg.end || ''));
+    const length = parseInt(cfg && cfg.slotMinutes, 10);
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      errors.push(String(cfg && cfg.date) + ': date must be YYYY-MM-DD');
+      return;
+    }
+    if (!start) { errors.push(date + ': invalid start time'); return; }
+    if (!end) { errors.push(date + ': invalid end time'); return; }
+    if (!length || length < 10 || length > 240) {
+      errors.push(date + ': slotMinutes must be between 10 and 240');
+      return;
+    }
+    const startMin = timeToMinutes_(start);
+    const endMin = timeToMinutes_(end);
+    if (endMin <= startMin) {
+      errors.push(date + ': end time must be after start time');
+      return;
+    }
+
+    for (let m = startMin; m + length <= endMin; m += length) {
+      const s = pad2_(Math.floor(m / 60)) + ':' + pad2_(m % 60);
+      const e = pad2_(Math.floor((m + length) / 60)) + ':' + pad2_((m + length) % 60);
+      const id = date + '-' + s.replace(':', '');
+      if (existing[id]) {
+        skipped++;
+        continue;
+      }
+      sheet.appendRow([id, date, s, e]);
+      existing[id] = true;
+      added++;
+    }
+  });
+
+  const lines = [
+    added > 0
+      ? 'Added ' + added + ' slot(s) to "' + CONFIG.SLOTS_SHEET + '".'
+      : 'No new slots were added.'
+  ];
+  if (skipped > 0) lines.push('Skipped ' + skipped + ' existing slot(s).');
+  if (errors.length > 0) lines.push('Errors:\n' + errors.join('\n'));
+
+  return logResult_('Review slots', lines.join('\n'));
+}
+
+function logResult_(title, message) {
+  Logger.log(title + '\n' + message);
+  // Browser dialogs are not reliable in standalone scripts run from the editor;
+  // the Execution log above is the source of truth, with a popup attempted when available.
+  try {
+    if (typeof Browser !== 'undefined' && Browser && typeof Browser.msgBox === 'function') {
+      const ok = (Browser.Buttons && Browser.Buttons.OK) ? Browser.Buttons.OK : 'OK';
+      Browser.msgBox(title, message, ok);
+    }
+  } catch (err) {
+    // Ignore: Logger.log already recorded the result.
+  }
+  return message;
 }
 
 function showUpcomingReviewSlots() {
@@ -1278,21 +1305,20 @@ function showUpcomingReviewSlots() {
   const lines = result.slots.map(function (s) {
     return s.id + '  (' + s.start + '–' + s.end + ')';
   });
-  Browser.msgBox(
+  return logResult_(
     'Open review slots',
-    lines.length ? 'Open slots:\n' + lines.join('\n') : 'No upcoming open slots.',
-    Browser.Buttons.OK
+    lines.length ? 'Open slots:\n' + lines.join('\n') : 'No upcoming open slots.'
   );
 }
 
 function showTranscriptsFolder() {
   const root = getOrCreateRootFolder_();
-  Browser.msgBox('Transcripts folder', root.getUrl(), Browser.Buttons.OK);
+  return logResult_('Transcripts folder', root.getUrl());
 }
 
 function showReviewsFolder() {
   const root = getOrCreateReviewsRootFolder_();
-  Browser.msgBox('Reviews folder', root.getUrl(), Browser.Buttons.OK);
+  return logResult_('Reviews folder', root.getUrl());
 }
 
 /**
@@ -1355,12 +1381,11 @@ function createReviewTemplateDoc() {
   const file = DriveApp.getFileById(doc.getId());
   PropertiesService.getScriptProperties().setProperty('REVIEW_TEMPLATE_ID', file.getId());
 
-  Browser.msgBox(
+  return logResult_(
     'Review template created',
     'New bookings will copy this template into the student\'s folder and fill in the parent\'s '
       + 'answers.\n\nYou can edit the Doc to customize the wording — keep the {{PLACEHOLDER}} tags.\n\n'
-      + file.getUrl(),
-    Browser.Buttons.OK
+      + file.getUrl()
   );
 }
 
