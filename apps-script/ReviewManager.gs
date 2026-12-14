@@ -775,29 +775,38 @@ function createReviewDocument_(email, parentName, phone, gradeLevel, semester,
       ['{{TRANSCRIPT_SUMMARY}}', transcriptSummary_(transcript, transcriptUpload)],
       ['{{TRANSCRIPT_DETAILS}}', buildTranscriptDetails_(transcript, transcriptUpload)]
     ];
+
+    const templateText = collectDocText_(doc);
+    const usesPlaceholders = /\{\{[A-Z_]+\}\}/.test(templateText);
+    const hasSemesterPlaceholder = templateText.indexOf('{{SEMESTER}}') !== -1;
+
     replaceDocText_(doc, replacements);
 
-    // Label-based templates (the BOA Homeschool Semester Portfolio Review Form):
-    // fields live in table cells like "Student Name:".
-    fillReviewDocumentLabels_(doc, {
-      "today's date:": slot.date,
-      'student name:': studentName,
-      'grade:': gradeLevel,
-      'parent/guardian name:': parentName,
-      'phone:': phone,
-      'email:': email,
-      'homeschool program:': curriculumText,
-      'language arts/english:': subjects.languageArts,
-      'math:': subjects.math,
-      'social studies:': subjects.socialStudies,
-      'science:': subjects.science,
-      'art:': subjects.art,
-      'music:': subjects.music,
-      'health:': subjects.health,
-      'physical education:': subjects.physicalEducation,
-      'additional home instruction experiences (4h, internships, etc.):': subjects.additionalExperiences
-    });
-    markSemester_(doc, semester);
+    if (!usesPlaceholders) {
+      // Label-based templates (the BOA Homeschool Semester Portfolio Review Form):
+      // fields live in table cells like "Student Name:".
+      fillReviewDocumentLabels_(doc, {
+        "today's date:": slot.date,
+        'student name:': studentName,
+        'grade:': gradeLevel,
+        'parent/guardian name:': parentName,
+        'phone:': phone,
+        'email:': email,
+        'homeschool program:': curriculumText,
+        'language arts/english:': subjects.languageArts,
+        'math:': subjects.math,
+        'social studies:': subjects.socialStudies,
+        'science:': subjects.science,
+        'art:': subjects.art,
+        'music:': subjects.music,
+        'health:': subjects.health,
+        'physical education:': subjects.physicalEducation,
+        'additional home instruction experiences (4h, internships, etc.):': subjects.additionalExperiences
+      });
+    }
+    if (!hasSemesterPlaceholder) {
+      markSemester_(doc, semester);
+    }
 
     doc.saveAndClose();
 
@@ -810,6 +819,29 @@ function createReviewDocument_(email, parentName, phone, gradeLevel, semester,
     Logger.log('Could not create review document for %s: %s', studentName, err);
     return null;
   }
+}
+
+function collectDocText_(doc) {
+  const parts = [];
+  try {
+    const body = doc.getBody();
+    if (typeof body.getText === 'function') parts.push(body.getText());
+    const paragraphs = typeof body.getParagraphs === 'function' ? body.getParagraphs() : [];
+    paragraphs.forEach(function (paragraph) { parts.push(paragraph.getText()); });
+    const tables = typeof body.getTables === 'function' ? body.getTables() : [];
+    tables.forEach(function (table) {
+      if (!table || typeof table.getNumRows !== 'function') return;
+      for (let r = 0; r < table.getNumRows(); r++) {
+        const row = table.getRow(r);
+        for (let c = 0; c < row.getNumCells(); c++) {
+          parts.push(row.getCell(c).getText());
+        }
+      }
+    });
+  } catch (err) {
+    // Fall through with whatever text was collected.
+  }
+  return parts.join('\n');
 }
 
 function fillReviewDocumentLabels_(doc, labelValues) {
