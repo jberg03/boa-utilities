@@ -6,6 +6,9 @@ const MAX_FILE_BYTES = 8 * 1024 * 1024;   // keep in sync with CONFIG.MAX_FILE_M
 const MAX_DIMENSION = 1600;               // longest edge after resizing
 const JPEG_TARGET_BYTES = 1.2 * 1024 * 1024;
 const UPLOAD_TIMEOUT_MS = 180000;
+// Base64 character budget per batch request (keep in sync with CONFIG.MAX_REQUEST_CHARS).
+const MAX_BATCH_BASE64_CHARS = 24 * 1024 * 1024;
+const DRAFT_KEY = 'boa-portfolio-draft-v1';
 
 const form = document.getElementById('portfolioForm');
 const fileInput = document.getElementById('fileInput');
@@ -14,6 +17,9 @@ const fileList = document.getElementById('fileList');
 const statusRegion = document.getElementById('statusRegion');
 const validationError = document.getElementById('validationError');
 const uploadBtn = document.getElementById('uploadBtn');
+const subjectSelect = document.getElementById('subject');
+const draftStatus = document.getElementById('draftStatus');
+const saveDraftBtn = document.getElementById('saveDraftBtn');
 
 const uploadModal = document.getElementById('uploadModal');
 const modalIcon = document.getElementById('modalIcon');
@@ -34,9 +40,91 @@ const isConfigured = PORTFOLIO_SCRIPT_URL.indexOf('PASTE_') !== 0 &&
   /^https:\/\/script\.google\.com\//.test(PORTFOLIO_SCRIPT_URL);
 
 if (!isConfigured) {
-  statusRegion.innerText =
+  statusRegion.textContent =
     'This page is not connected to the upload service yet. Please contact the academy.';
 }
+
+/* ------------------------------------------------------------------ */
+/* Drafts (text fields saved in the browser)                          */
+/* ------------------------------------------------------------------ */
+
+function collectDraft() {
+  return {
+    parentEmail: document.getElementById('parentEmail').value,
+    studentName: document.getElementById('studentName').value,
+    subject: subjectSelect.value,
+    notes: document.getElementById('notes').value,
+    savedAt: new Date().toISOString()
+  };
+}
+
+function saveDraft(manual) {
+  try {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(collectDraft()));
+    draftStatus.textContent = manual
+      ? 'Draft saved. Files need to be re-selected when you return.'
+      : 'Draft saved automatically. Files need to be re-selected when you return.';
+  } catch (err) {
+    if (manual) draftStatus.textContent = 'Could not save a draft in this browser.';
+  }
+}
+
+function restoreDraft() {
+  let draft;
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY);
+    if (!raw) return;
+    draft = JSON.parse(raw);
+  } catch (err) {
+    return;
+  }
+  if (!draft || typeof draft !== 'object') return;
+
+  let restored = false;
+  if (typeof draft.parentEmail === 'string') {
+    document.getElementById('parentEmail').value = draft.parentEmail;
+    restored = restored || draft.parentEmail.trim().length > 0;
+  }
+  if (typeof draft.studentName === 'string') {
+    document.getElementById('studentName').value = draft.studentName;
+    restored = restored || draft.studentName.trim().length > 0;
+  }
+  if (typeof draft.subject === 'string' && draft.subject) {
+    const hasOption = Array.from(subjectSelect.options)
+      .some(opt => opt.value === draft.subject);
+    if (hasOption) {
+      subjectSelect.value = draft.subject;
+      restored = true;
+    }
+  }
+  if (typeof draft.notes === 'string') {
+    document.getElementById('notes').value = draft.notes;
+    restored = restored || draft.notes.trim().length > 0;
+  }
+
+  if (restored) {
+    draftStatus.textContent = 'Draft restored from your last visit. Files need to be re-selected.';
+  }
+}
+
+function clearDraft() {
+  try {
+    localStorage.removeItem(DRAFT_KEY);
+  } catch (err) {
+    // Ignore storage errors — nothing to clear.
+  }
+  draftStatus.textContent = '';
+}
+
+['parentEmail', 'studentName', 'notes'].forEach(id => {
+  document.getElementById(id).addEventListener('input', () => saveDraft(false));
+});
+subjectSelect.addEventListener('change', () => {
+  applySubjectToAll(subjectSelect.value);
+  saveDraft(false);
+});
+saveDraftBtn.addEventListener('click', () => saveDraft(true));
+restoreDraft();
 
 /* ------------------------------------------------------------------ */
 /* File selection                                                     */
@@ -93,17 +181,59 @@ function addFiles(fileListLike) {
     selectedFiles.push({
       id: nextFileId++,
       file: file,
+      subject: subjectSelect.value || '',
+      subjectCustomized: false,
       status: 'pending',
       error: '',
       thumbUrl: isImage ? URL.createObjectURL(file) : ''
     });
   });
 
-  validationError.innerText = rejected.length
+  validationError.textContent = rejected.length
     ? `These files were skipped:\n${rejected.join('\n')}`
     : '';
 
   renderFileList();
+}
+
+function applySubjectToAll(subject) {
+  let changed = false;
+  selectedFiles.forEach(item => {
+    if (!item.subjectCustomized) {
+      item.subject = subject;
+      changed = true;
+    }
+  });
+  if (changed) renderFileList();
+}
+
+function buildSubjectSelect(item) {
+  const select = document.createElement('select');
+  select.className = 'file-subject';
+  select.setAttribute('aria-label', `Subject for ${item.file.name}`);
+
+  const placeholder = document.createElement('option');
+  placeholder.value = '';
+  placeholder.textContent = '-- Subject --';
+  placeholder.disabled = true;
+  select.appendChild(placeholder);
+
+  Array.from(subjectSelect.options).forEach(opt => {
+    if (!opt.value) return;
+    const copy = document.createElement('option');
+    copy.value = opt.value;
+    copy.textContent = opt.textContent;
+    select.appendChild(copy);
+  });
+
+  select.value = item.subject || '';
+  if (!item.subject) select.selectedIndex = -1;
+
+  select.addEventListener('change', () => {
+    item.subject = select.value;
+    item.subjectCustomized = true;
+  });
+  return select;
 }
 
 /* ------------------------------------------------------------------ */
@@ -127,7 +257,7 @@ function renderFileList() {
       thumb.appendChild(img);
     } else {
       thumb.classList.add('file-thumb-pdf');
-      thumb.innerText = 'PDF';
+      thumb.textContent = 'PDF';
     }
 
     const info = document.createElement('div');
@@ -135,24 +265,27 @@ function renderFileList() {
 
     const name = document.createElement('span');
     name.className = 'file-name';
-    name.innerText = item.file.name;
+    name.textContent = item.file.name;
 
     const meta = document.createElement('span');
     meta.className = 'file-size';
-    meta.innerText = formatBytes(item.file.size);
+    meta.textContent = formatBytes(item.file.size);
 
     const status = document.createElement('span');
     status.className = `file-status status-${item.status}`;
-    status.innerText = statusText(item);
+    status.textContent = statusText(item);
 
     info.appendChild(name);
     info.appendChild(meta);
     info.appendChild(status);
+    if (item.status !== 'done') {
+      info.appendChild(buildSubjectSelect(item));
+    }
 
     const remove = document.createElement('button');
     remove.type = 'button';
     remove.className = 'btn btn-secondary file-remove';
-    remove.innerText = 'Remove';
+    remove.textContent = 'Remove';
     remove.setAttribute('aria-label', `Remove ${item.file.name}`);
     remove.addEventListener('click', () => removeFile(item.id));
 
@@ -176,7 +309,7 @@ function updateFileStatus(item) {
   const statusEl = row.querySelector('.file-status');
   if (!statusEl) return;
   statusEl.className = `file-status status-${item.status}`;
-  statusEl.innerText = statusText(item);
+  statusEl.textContent = statusText(item);
 }
 
 function removeFile(id) {
@@ -326,99 +459,167 @@ form.addEventListener('submit', async (e) => {
   e.preventDefault();
   if (isUploading) return;
 
-  validationError.innerText = '';
+  validationError.textContent = '';
 
   if (!isConfigured) {
-    validationError.innerText = 'This page is not connected to the upload service yet. Please contact the academy.';
+    validationError.textContent = 'This page is not connected to the upload service yet. Please contact the academy.';
     return;
   }
 
   const email = document.getElementById('parentEmail').value.trim();
   const student = document.getElementById('studentName').value.trim();
-  const subject = document.getElementById('subject').value;
 
   if (!email || email.indexOf('@') < 1) {
-    validationError.innerText = 'Please enter the parent/guardian email used at enrollment.';
+    validationError.textContent = 'Please enter the parent/guardian email used at enrollment.';
     return;
   }
   if (!student) {
-    validationError.innerText = 'Please enter the student name.';
-    return;
-  }
-  if (!subject) {
-    validationError.innerText = 'Please choose a subject.';
+    validationError.textContent = 'Please enter the student name.';
     return;
   }
   if (selectedFiles.length === 0) {
-    validationError.innerText = 'Please choose at least one photo or PDF to upload.';
+    validationError.textContent = 'Please choose at least one photo or PDF to upload.';
     return;
+  }
+
+  const pending = selectedFiles.filter(item => item.status !== 'done');
+  if (pending.length === 0) {
+    validationError.textContent = 'All selected files have already been uploaded.';
+    return;
+  }
+  for (const item of pending) {
+    if (!item.subject) {
+      validationError.textContent = `Please choose a subject for ${item.file.name}.`;
+      return;
+    }
   }
 
   const meta = {
     email: email,
     student: student,
-    subject: subject,
-    workDate: document.getElementById('workDate').value.trim(),
     notes: document.getElementById('notes').value.trim()
   };
 
   setUploading(true);
   clearResults();
 
-  const pending = selectedFiles.filter(item => item.status !== 'done');
-  let completed = 0;
-
+  // Prepare (resize/encode) every file first, then group the ready files into
+  // batches so a big submission takes a few requests instead of one per file.
+  const ready = [];
   for (const item of pending) {
     item.status = 'uploading';
     item.error = '';
     updateFileStatus(item);
-    statusRegion.innerText = `Uploading ${completed + 1} of ${pending.length}…`;
-
+    statusRegion.textContent = `Preparing ${ready.length + 1} of ${pending.length}…`;
     try {
       const prepared = await prepareForUpload(item.file);
       if (prepared.size > MAX_FILE_BYTES) {
         throw new Error('Still larger than 8 MB after resizing.');
       }
-      const result = await sendFile(prepared, meta);
-      item.status = 'done';
-      item.serverName = result.fileName;
-      addResult(item.file.name, true, result.fileName);
+      const data = await blobToBase64(prepared);
+      ready.push({ item: item, blob: prepared, data: data, subject: item.subject });
     } catch (err) {
-      console.error('Upload failed:', err);
+      console.error('Prepare failed:', err);
       item.status = 'error';
       item.error = err && err.message ? err.message : 'Upload failed.';
       addResult(item.file.name, false, item.error);
+      updateFileStatus(item);
+    }
+  }
+
+  const batches = buildBatches(ready);
+  let uploadedCount = 0;
+
+  for (const batch of batches) {
+    batch.forEach(entry => {
+      entry.item.status = 'uploading';
+      updateFileStatus(entry.item);
+    });
+    statusRegion.textContent =
+      `Uploading ${uploadedCount + 1}–${uploadedCount + batch.length} of ${ready.length}…`;
+
+    try {
+      const results = await sendBatch(batch, meta);
+      batch.forEach((entry, index) => {
+        const result = results[index] || {
+          ok: false,
+          error: 'The upload server did not report on this file.'
+        };
+        if (result.ok) {
+          entry.item.status = 'done';
+          entry.item.serverName = result.fileName;
+          addResult(entry.item.file.name, true, result.fileName);
+        } else {
+          entry.item.status = 'error';
+          entry.item.error = result.error || 'Upload failed.';
+          addResult(entry.item.file.name, false, entry.item.error);
+        }
+        updateFileStatus(entry.item);
+      });
+    } catch (err) {
+      console.error('Upload failed:', err);
+      const message = err && err.message ? err.message : 'Upload failed.';
+      batch.forEach(entry => {
+        entry.item.status = 'error';
+        entry.item.error = message;
+        addResult(entry.item.file.name, false, message);
+        updateFileStatus(entry.item);
+      });
     }
 
-    completed++;
-    updateFileStatus(item);
-    statusRegion.innerText = `Uploaded ${completed} of ${pending.length}…`;
+    uploadedCount += batch.length;
+  }
+
+  if (ready.length > 0) {
+    statusRegion.textContent = `Uploaded ${uploadedCount} of ${ready.length}…`;
   }
 
   setUploading(false);
+  const failures = results.filter(r => !r.ok).length;
+  if (ready.length > 0 && failures === 0) clearDraft();
   showSummary(pending.length);
 });
+
+function buildBatches(ready) {
+  const batches = [];
+  let current = [];
+  let currentChars = 0;
+
+  ready.forEach(entry => {
+    const approxChars = Math.ceil(entry.blob.size / 3) * 4;
+    if (current.length > 0 && currentChars + approxChars > MAX_BATCH_BASE64_CHARS) {
+      batches.push(current);
+      current = [];
+      currentChars = 0;
+    }
+    current.push(entry);
+    currentChars += approxChars;
+  });
+
+  if (current.length > 0) batches.push(current);
+  return batches;
+}
 
 function setUploading(state) {
   isUploading = state;
   uploadBtn.disabled = state;
-  uploadBtn.innerText = state ? 'Uploading…' : 'Upload Work Samples';
+  uploadBtn.textContent = state ? 'Uploading…' : 'Upload Work Samples';
   fileInput.disabled = state;
-  if (!state) statusRegion.innerText = '';
+  if (!state) statusRegion.textContent = '';
 }
 
-async function sendFile(blob, meta) {
-  const data = await blobToBase64(blob);
+async function sendBatch(batch, meta) {
   const payload = {
     email: meta.email,
     student: meta.student,
-    subject: meta.subject,
-    workDate: meta.workDate,
     notes: meta.notes,
-    filename: blob.name,
-    mimeType: blob.type,
-    size: blob.size,
-    data: data
+    files: batch.map(entry => ({
+      filename: entry.blob.name,
+      mimeType: entry.blob.type,
+      size: entry.blob.size,
+      subject: entry.subject,
+      data: entry.data
+    }))
   };
 
   const controller = new AbortController();
@@ -453,7 +654,7 @@ async function sendFile(blob, meta) {
   if (!result.ok) {
     throw new Error(result.error || 'The upload was not accepted.');
   }
-  return result;
+  return Array.isArray(result.results) ? result.results : [];
 }
 
 /* ------------------------------------------------------------------ */
@@ -472,7 +673,7 @@ function addResult(originalName, ok, detail) {
 
   const li = document.createElement('li');
   li.className = ok ? 'result-ok' : 'result-fail';
-  li.innerText = ok ? `${originalName} → ${detail}` : `${originalName}: ${detail}`;
+  li.textContent = ok ? `${originalName} → ${detail}` : `${originalName}: ${detail}`;
   resultList.appendChild(li);
 }
 
@@ -484,21 +685,21 @@ function showSummary(total) {
 
   if (failures === 0) {
     modalIcon.className = 'modal-icon';
-    modalIcon.innerText = '✓';
-    modalTitle.innerText = total === 1 ? 'Upload Complete!' : 'Uploads Complete!';
-    modalSubtitle.innerText = successes === 1
+    modalIcon.textContent = '✓';
+    modalTitle.textContent = total === 1 ? 'Upload Complete!' : 'Uploads Complete!';
+    modalSubtitle.textContent = successes === 1
       ? 'Your work sample was saved to your student\'s portfolio folder.'
       : `All ${successes} files were saved to your student's portfolio folder.`;
   } else if (successes === 0) {
     modalIcon.className = 'modal-icon modal-icon-error';
-    modalIcon.innerText = '!';
-    modalTitle.innerText = 'Upload Failed';
-    modalSubtitle.innerText = 'Nothing was uploaded. The problem is listed below — you can try again.';
+    modalIcon.textContent = '!';
+    modalTitle.textContent = 'Upload Failed';
+    modalSubtitle.textContent = 'Nothing was uploaded. The problem is listed below — you can try again.';
   } else {
     modalIcon.className = 'modal-icon modal-icon-warning';
-    modalIcon.innerText = '!';
-    modalTitle.innerText = 'Some Files Failed';
-    modalSubtitle.innerText =
+    modalIcon.textContent = '!';
+    modalTitle.textContent = 'Some Files Failed';
+    modalSubtitle.textContent =
       `${successes} of ${results.length} files uploaded. The ones that failed are still in the list so you can retry.`;
   }
 
@@ -507,7 +708,7 @@ function showSummary(total) {
 
 closeModalBtn.addEventListener('click', () => {
   uploadModal.classList.add('hidden');
-  validationError.innerText = '';
+  validationError.textContent = '';
   clearResults();
   clearUploadedFiles();
 });

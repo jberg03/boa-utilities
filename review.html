@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bruce Outreach Academy - Review Request 2026-2027</title>
+  <!-- Google Font - Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <div class="form-wrapper">
+    <!-- Premium Header Banner -->
+    <header class="form-header">
+      <div class="header-content">
+        <h1>Bruce Outreach Academy</h1>
+        <h2>Schedule a Portfolio Review (2026–2027)</h2>
+        <div class="header-divider"></div>
+        <p class="banner-note">
+          Fill in your part of the review form — contact details, curriculum, and a time that works
+          for you. After your review, the reviewer will complete the evaluation section.
+        </p>
+        <p class="retention-notice">
+          <strong>Please note:</strong> Work examples will be deleted after reviews are finished.
+          Transcripts and reviews will be kept.
+        </p>
+        <p class="header-note">
+          Use the <strong>same parent email</strong> you listed on the enrollment form — we use it to find
+          your student.
+        </p>
+        <p class="header-link">
+          <a href="index.html">← Back to the enrollment form</a>
+          &nbsp;·&nbsp;
+          <a href="portfolio.html">Upload portfolio work samples →</a>
+        </p>
+      </div>
+    </header>
+
+    <form id="reviewForm" novalidate>
+
+      <!-- Group 1: Parent / Guardian -->
+      <fieldset class="form-group">
+        <legend class="group-legend">Parent / Guardian Details</legend>
+
+        <div class="field">
+          <label for="parentName">Parent / Guardian Name *</label>
+          <input type="text" id="parentName" name="parentName" required autocomplete="name"
+                 placeholder="Jane Doe" />
+        </div>
+
+        <div class="field">
+          <label for="parentEmail">Parent / Guardian Email *</label>
+          <input type="email" id="parentEmail" name="parentEmail" required autocomplete="email"
+                 placeholder="jane.doe@example.com" />
+          <p class="hint">Must match the email on your enrollment form.</p>
+        </div>
+
+        <div class="field">
+          <label for="phone">Phone Number *</label>
+          <input type="tel" id="phone" name="phone" class="phone-input" required
+                 pattern="^\(\d{3}\) \d{3}-\d{4}$" placeholder="(555) 123-4567" maxlength="14" />
+        </div>
+      </fieldset>
+
+      <!-- Group 2: Student -->
+      <fieldset class="form-group">
+        <legend class="group-legend">Student Details</legend>
+
+        <div class="field">
+          <label for="studentName">Student *</label>
+          <input type="text" id="studentName" name="studentName" required
+                 placeholder="Alex Smith" autocomplete="off" />
+          <p class="hint">Use the student's name as it appears on your enrollment form.</p>
+        </div>
+
+        <div class="field">
+          <label for="gradeLevel">Grade Level *</label>
+          <div class="select-wrapper">
+            <select id="gradeLevel" name="gradeLevel" required>
+              <option value="" disabled selected hidden>-- Select Grade Level --</option>
+              <option value="Kindergarten">Kindergarten</option>
+              <option value="1st Grade">1st Grade</option>
+              <option value="2nd Grade">2nd Grade</option>
+              <option value="3rd Grade">3rd Grade</option>
+              <option value="4th Grade">4th Grade</option>
+              <option value="5th Grade">5th Grade</option>
+              <option value="6th Grade">6th Grade</option>
+              <option value="7th Grade">7th Grade</option>
+              <option value="8th Grade">8th Grade</option>
+              <option value="9th Grade">9th Grade</option>
+              <option value="10th Grade">10th Grade</option>
+              <option value="11th Grade">11th Grade</option>
+              <option value="12th Grade">12th Grade</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="curriculum">Curriculum Used *</label>
+          <textarea id="curriculum" name="curriculum" rows="4" required
+                    placeholder="e.g. Abeka math and language arts, Apologia science, Mystery of History"></textarea>
+        </div>
+      </fieldset>
+
+      <!-- Group 3: Format + Scheduling -->
+      <fieldset class="form-group">
+        <legend class="group-legend">Review Format &amp; Time</legend>
+
+        <div class="field">
+          <label>Review Format *</label>
+          <div class="radio-group">
+            <label class="radio-option">
+              <input type="radio" name="format" value="in-person" required />
+              <span>
+                <strong>In person</strong>
+                <span class="radio-hint">At Bruce Outreach Academy</span>
+              </span>
+            </label>
+            <label class="radio-option">
+              <input type="radio" name="format" value="google-meet" required />
+              <span>
+                <strong>Google Meet (virtual)</strong>
+                <span class="radio-hint">We'll email your Google Meet link as soon as you schedule.</span>
+              </span>
+            </label>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="slot-header">
+            <label>Available Review Times *</label>
+            <button type="button" id="refreshSlotsBtn" class="btn btn-secondary btn-small">Refresh Times</button>
+          </div>
+          <div id="slotStatus" class="slot-status" role="status" aria-live="polite">Loading available times…</div>
+          <div id="slotPicker" class="slot-picker"></div>
+        </div>
+      </fieldset>
+
+      <!-- Group 4: Transcript -->
+      <fieldset class="form-group">
+        <legend class="group-legend">Transcript</legend>
+
+        <p class="hint transcript-intro">
+          You can upload a transcript document <em>or</em> fill in the form below.
+          Transcripts and reviews are kept permanently.
+        </p>
+
+        <div class="field">
+          <div class="radio-group">
+            <label class="radio-option">
+              <input type="radio" name="transcriptMode" value="document" checked />
+              <span><strong>Upload a transcript document</strong></span>
+            </label>
+            <label class="radio-option">
+              <input type="radio" name="transcriptMode" value="form" />
+              <span><strong>Fill in the transcript form</strong></span>
+            </label>
+            <label class="radio-option">
+              <input type="radio" name="transcriptMode" value="later" />
+              <span><strong>I'll provide it later</strong></span>
+            </label>
+          </div>
+        </div>
+
+        <div id="documentPanel" class="transcript-panel">
+          <div class="field">
+            <label for="transcriptFile">Transcript Document</label>
+            <input type="file" id="transcriptFile" name="transcriptFile"
+                   accept=".pdf,.doc,.docx,.txt,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,image/*" />
+            <p class="hint">
+              Accepted: PDF, Word (.doc/.docx), text, or image. Maximum 8&nbsp;MB.
+            </p>
+            <p id="transcriptFileName" class="selected-file" aria-live="polite"></p>
+          </div>
+        </div>
+
+        <div id="formPanel" class="transcript-panel hidden">
+          <div class="transcript-row transcript-row-header">
+            <span>Course</span>
+            <span>Grade</span>
+            <span>Progress</span>
+            <span></span>
+          </div>
+          <div id="transcriptRows"></div>
+          <button type="button" id="addCourseBtn" class="btn btn-secondary">+ Add Course</button>
+          <p class="hint">
+            Example: Course “Algebra 1”, Grade “A”, Progress “Completed”.
+          </p>
+        </div>
+
+        <div id="laterPanel" class="transcript-panel hidden">
+          <p class="hint">You can send the transcript to the academy before your review.</p>
+        </div>
+      </fieldset>
+
+      <div id="statusRegion" class="status-region" role="status" aria-live="polite"></div>
+      <div id="validationError" class="error-banner"></div>
+
+      <div class="draft-row">
+        <span id="draftStatus" class="draft-status" role="status" aria-live="polite"></span>
+        <button type="button" id="saveDraftBtn" class="btn btn-secondary">Save Draft</button>
+      </div>
+
+      <button type="submit" id="submitBtn" class="btn btn-primary submit-btn">Request Review</button>
+    </form>
+  </div>
+
+  <!-- Confirmation Modal Overlay -->
+  <div id="confirmationModal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-icon" id="modalIcon">✓</div>
+      <h2 id="modalTitle">Review Request Sent!</h2>
+      <p class="modal-subtitle" id="modalSubtitle"></p>
+
+      <ul id="bookingSummary" class="enrolled-list">
+        <!-- Dynamically populated via JS -->
+      </ul>
+
+      <p class="hint modal-hint">
+        The reviewer will complete the evaluation after your review. Work examples are deleted
+        after reviews are finished; transcripts and reviews are kept.
+      </p>
+
+      <button type="button" id="closeModalBtn" class="btn btn-primary modal-btn">Done</button>
+    </div>
+  </div>
+
+  <script src="review.js"></script>
+</body>
+</html>
