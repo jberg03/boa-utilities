@@ -9,6 +9,9 @@
  *           └── <Subject>/
  *                 └── 2026-12-10_IMG_1234.jpg
  *
+ * Each request may contain one file (legacy shape) or a batch of files
+ * (body.files array), each file with its own subject.
+ *
  * No spreadsheet is created or written to. The enrollment spreadsheet is opened
  * read-only, purely to confirm the parent's email and to resolve the student's
  * enrolled name so folders stay consistent.
@@ -43,7 +46,8 @@ const CONFIG = {
   STRICT_STUDENT_MATCH: true,
 
   MAX_FILE_MB: 8,
-  MAX_REQUEST_CHARS: 14 * 1024 * 1024,
+  // Batches are budgeted client-side to stay well under Apps Script's 50 MB POST cap.
+  MAX_REQUEST_CHARS: 32 * 1024 * 1024,
   ALLOWED_MIME_TYPES: [
     'image/jpeg', 'image/png', 'image/webp', 'image/gif',
     'image/heic', 'image/heif', 'application/pdf'
@@ -105,22 +109,13 @@ function handleUpload_(body) {
     throw new Error('Please enter the parent/guardian email you used at enrollment.');
   }
 
-  if (!body.data) {
+  // A batch carries body.files; the legacy single-file shape carries body.data.
+  const files = Array.isArray(body.files) ? body.files : [body];
+  if (files.length === 0) {
     throw new Error('No file data was received.');
   }
-
-  const mimeType = resolveMimeType_(body.mimeType, body.filename);
-  if (CONFIG.ALLOWED_MIME_TYPES.indexOf(mimeType) === -1) {
-    throw new Error('Only photos and PDF files can be uploaded.');
-  }
-
-  const bytes = Utilities.base64Decode(body.data);
-  const maxBytes = CONFIG.MAX_FILE_MB * 1024 * 1024;
-  if (bytes.length === 0) {
-    throw new Error('That file appears to be empty.');
-  }
-  if (bytes.length > maxBytes) {
-    throw new Error('That file is too large. Please use a file under ' + CONFIG.MAX_FILE_MB + ' MB.');
+  if (files.length > 50) {
+    throw new Error('Too many files were sent in one batch.');
   }
 
   // Read-only use of the enrollment sheet.
@@ -139,25 +134,24 @@ function handleUpload_(body) {
   }
 
   const studentName = student || String(body.student || '').trim() || 'Unassigned';
-  const subject = sanitizeSegment_(body.subject || 'General');
-  const workDate = /^\d{4}-\d{2}-\d{2}$/.test(String(body.workDate || '')) ? String(body.workDate) : '';
-
   const rootFolder = getOrCreateRootFolder_();
   const studentFolder = getOrCreateChildFolder_(rootFolder, sanitizeSegment_(studentName));
-  const subjectFolder = getOrCreateChildFolder_(studentFolder, subject);
 
-  const fileName = uniqueFileName_(subjectFolder, buildFileName_(body.filename, mimeType, workDate));
-  const file = subjectFolder.createFile(Utilities.newBlob(bytes, mimeType, fileName));
-
-  // No index spreadsheet: the notes and submission details live on the file itself.
-  try {
-    file.setDescription(buildDescription_(body, email));
-  } catch (err) {
-    Logger.log('Could not set description on %s: %s', file.getId(), err);
-  }
+  const results = [];
+  files.forEach(function (item) {
+    try {
+      results.push(uploadOneFile_(item, body, email, studentFolder));
+    } catch (err) {
+      results.push({
+        ok: false,
+        filename: item && item.filename ? String(item.filename) : '',
+        error: (err && err.message) ? err.message : String(err)
+      });
+    }
+  });
 
   let sharedWithFamily = false;
-  if (CONFIG.SHARE_WITH_FAMILY) {
+  if (CONFIG.SHARE_WITH_FAMILY && results.some(function (r) { return r.ok; })) {
     try {
       studentFolder.addViewer(email);
       sharedWithFamily = true;
@@ -170,12 +164,54 @@ function handleUpload_(body) {
 
   return {
     ok: true,
+    results: results,
+    student: studentName,
+    folderUrl: studentFolder.getUrl(),
+    sharedWithFamily: sharedWithFamily
+  };
+}
+
+function uploadOneFile_(item, body, email, studentFolder) {
+  if (!item || !item.data) {
+    throw new Error('No file data was received.');
+  }
+
+  const mimeType = resolveMimeType_(item.mimeType, item.filename);
+  if (CONFIG.ALLOWED_MIME_TYPES.indexOf(mimeType) === -1) {
+    throw new Error('Only photos and PDF files can be uploaded.');
+  }
+
+  const bytes = Utilities.base64Decode(item.data);
+  const maxBytes = CONFIG.MAX_FILE_MB * 1024 * 1024;
+  if (bytes.length === 0) {
+    throw new Error('That file appears to be empty.');
+  }
+  if (bytes.length > maxBytes) {
+    throw new Error('That file is too large. Please use a file under ' + CONFIG.MAX_FILE_MB + ' MB.');
+  }
+
+  const subject = sanitizeSegment_(item.subject || body.subject || 'General');
+  const notes = String(item.notes !== undefined ? item.notes : (body.notes || ''));
+  const subjectFolder = getOrCreateChildFolder_(studentFolder, subject);
+
+  const fileName = uniqueFileName_(subjectFolder, buildFileName_(item.filename, mimeType));
+  const file = subjectFolder.createFile(Utilities.newBlob(bytes, mimeType, fileName));
+
+  // No index spreadsheet: the notes and submission details live on the file itself.
+  try {
+    file.setDescription(buildDescription_(item, notes, email, subject));
+  } catch (err) {
+    Logger.log('Could not set description on %s: %s', file.getId(), err);
+  }
+
+  return {
+    ok: true,
+    filename: String(item.filename || ''),
     fileId: file.getId(),
     fileName: fileName,
     url: file.getUrl(),
-    folderUrl: studentFolder.getUrl(),
-    student: studentName,
-    sharedWithFamily: sharedWithFamily
+    folderUrl: subjectFolder.getUrl(),
+    subject: subject
   };
 }
 
@@ -292,8 +328,8 @@ function getOrCreateChildFolder_(parent, name) {
   return existing.hasNext() ? existing.next() : parent.createFolder(name);
 }
 
-function buildFileName_(originalName, mimeType, workDate) {
-  const stamp = workDate || Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+function buildFileName_(originalName, mimeType) {
+  const stamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
   const ext = extensionFor_(mimeType);
   let base = String(originalName || '').replace(/\.[^.\/\\]*$/, '');
   base = sanitizeSegment_(base).replace(/\s+/g, '_').slice(0, 60);
@@ -301,13 +337,12 @@ function buildFileName_(originalName, mimeType, workDate) {
   return stamp + '_' + base + ext;
 }
 
-function buildDescription_(body, email) {
+function buildDescription_(body, notes, email, subject) {
   const lines = [
     'Submitted by: ' + email,
-    'Subject: ' + sanitizeSegment_(body.subject || 'General')
+    'Subject: ' + subject
   ];
-  if (body.workDate) lines.push('Work date: ' + String(body.workDate));
-  if (body.notes) lines.push('Notes: ' + String(body.notes));
+  if (notes) lines.push('Notes: ' + String(notes));
   lines.push('Uploaded: ' + new Date().toISOString());
   return lines.join('\n').slice(0, 3000);
 }

@@ -23,11 +23,19 @@
           Upload photos or PDFs of completed work for the homeschool portfolio. Files are stored privately
           and filed under your student's name.
         </p>
+        <p class="retention-notice">
+          <strong>Please note:</strong> Work examples will be deleted after reviews are finished.
+          Transcripts and reviews will be kept.
+        </p>
         <p class="header-note">
           Use the <strong>same parent email</strong> you listed on the enrollment form — we use it to find
           your student.
         </p>
-        <p class="header-link"><a href="index.html">← Back to the enrollment form</a></p>
+        <p class="header-link">
+          <a href="index.html">← Back to the enrollment form</a>
+          &nbsp;·&nbsp;
+          <a href="review.html">Schedule a review →</a>
+        </p>
       </div>
     </header>
 
@@ -57,9 +65,9 @@
         <legend class="group-legend">What Are You Submitting</legend>
 
         <div class="field">
-          <label for="subject">Subject *</label>
+          <label for="subject">Subject (applies to all files) *</label>
           <div class="select-wrapper">
-            <select id="subject" name="subject" required>
+            <select id="subject" name="subject">
               <option value="" disabled selected hidden>-- Select Subject --</option>
               <option value="Bible">Bible</option>
               <option value="Math">Math</option>
@@ -77,12 +85,7 @@
               <option value="Other">Other</option>
             </select>
           </div>
-        </div>
-
-        <div class="field">
-          <label for="workDate">Date of Work (Optional)</label>
-          <input type="date" id="workDate" name="workDate" />
-          <p class="hint">Leave blank if you are uploading today's work.</p>
+          <p class="hint">You can change the subject for an individual file in the file list below.</p>
         </div>
 
         <div class="field">
@@ -102,7 +105,7 @@
         <label for="fileInput" id="dropzone" class="dropzone">
           <span class="dropzone-icon">+</span>
           <span class="dropzone-title">Tap to choose photos or PDFs</span>
-          <span class="dropzone-sub">You can select several files at once, or drag them here</span>
+          <span class="dropzone-sub">You can select many files at once and give each its own subject, or drag them here</span>
         </label>
 
         <ul id="fileList" class="file-list"></ul>
@@ -115,6 +118,11 @@
 
       <div id="statusRegion" class="status-region" role="status" aria-live="polite"></div>
       <div id="validationError" class="error-banner"></div>
+
+      <div class="draft-row">
+        <span id="draftStatus" class="draft-status" role="status" aria-live="polite"></span>
+        <button type="button" id="saveDraftBtn" class="btn btn-secondary">Save Draft</button>
+      </div>
 
       <button type="submit" id="uploadBtn" class="btn btn-primary submit-btn">Upload Work Samples</button>
     </form>
