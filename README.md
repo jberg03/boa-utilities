@@ -184,29 +184,34 @@ The template Doc is already preconfigured in `CONFIG.REVIEW_TEMPLATE_ID`:
 
 `https://docs.google.com/document/d/1ilAP2WbHxl1QzE9lnzTcvsHx8yWRhNaLRIbWHyjp-dg/edit`
 
-Each booking copies it into `BOA Reviews 2026-2027/<Student>/` and fills its labeled fields
-from the parent's online form:
+Each booking copies it into `BOA Reviews 2026-2027/<Student>/` and fills it from the
+parent's online form.
 
-- **Today's Date** → scheduled review date
-- **Student Name**, **Grade**, **Parent/Guardian Name**, **Phone**, **Email**
-- **First Semester / Second Semester** → a `✓` is placed next to the selected semester
-- **Homeschool Program** → the parent's curriculum answer
-- **Language Arts/English**, **Math**, **Social Studies**, **Science**, **Art**, **Music**,
-  **Health**, **Physical Education**, **Additional Home Instruction Experiences** → the
-  optional Curriculum by Subject inputs (left blank if the parent skipped them)
+**Recommended: use placeholders.** Put `{{TAG}}` tags in the template — keeping the label in
+the same cell is fine, e.g. `Student Name: {{STUDENT_NAME}}`. When the script detects any
+placeholder tag in the template, it fills only the placeholders and skips label matching.
 
-Edit the template Doc in Drive freely, but keep those field labels intact (including the
-colon) so the script can find them. The script only fills the template — it does not change
-its layout.
+Supported tags:
 
-`createReviewTemplateDoc()` is still available if you'd rather use a placeholder-based
-template: it creates **BOA Review Form Template** with `{{STUDENT_NAME}}`,
-`{{GRADE_LEVEL}}`, `{{PARENT_NAME}}`, `{{PARENT_EMAIL}}`, `{{PHONE}}`, `{{SEMESTER}}`,
-`{{REVIEW_DATE}}`, `{{REVIEW_TIME}}`, `{{FORMAT}}`, `{{MEET_LINK}}`, `{{CURRICULUM}}`,
-`{{HOMESCHOOL_PROGRAM}}`, `{{LANGUAGE_ARTS}}`, `{{MATH}}`, `{{SOCIAL_STUDIES}}`,
-`{{SCIENCE}}`, `{{ART}}`, `{{MUSIC}}`, `{{HEALTH}}`, `{{PHYSICAL_EDUCATION}}`,
-`{{ADDITIONAL_EXPERIENCES}}`, `{{TRANSCRIPT_SUMMARY}}`, `{{TRANSCRIPT_DETAILS}}`, and stores
-its ID in script properties (which overrides `CONFIG.REVIEW_TEMPLATE_ID`).
+- `{{REVIEW_DATE}}` (scheduled review date), `{{REVIEW_TIME}}`, `{{FORMAT}}`, `{{MEET_LINK}}`
+- `{{STUDENT_NAME}}`, `{{GRADE_LEVEL}}`, `{{PARENT_NAME}}`, `{{PARENT_EMAIL}}`, `{{PHONE}}`
+- `{{SEMESTER}}`, `{{HOMESCHOOL_PROGRAM}}` (alias `{{CURRICULUM}}`)
+- `{{LANGUAGE_ARTS}}`, `{{MATH}}`, `{{SOCIAL_STUDIES}}`, `{{SCIENCE}}`, `{{ART}}`,
+  `{{MUSIC}}`, `{{HEALTH}}`, `{{PHYSICAL_EDUCATION}}`, `{{ADDITIONAL_EXPERIENCES}}`
+- `{{TRANSCRIPT_SUMMARY}}`, `{{TRANSCRIPT_DETAILS}}`
+
+If the template has literal `First Semester` / `Second Semester` bullets and no
+`{{SEMESTER}}` tag, the script puts a `✓` next to the selected semester. With `{{SEMESTER}}`
+it inserts plain `First Semester` or `Second Semester`.
+
+**Label mode (no placeholders):** the script looks for table cells whose entire text is a
+label like `Student Name:` and appends the value next to it. Keep those labels and colons
+intact if you use this mode. The script only fills the template — it does not change its
+layout.
+
+`createReviewTemplateDoc()` can still generate a starter placeholder-based template named
+**BOA Review Form Template**; its ID is stored in script properties (overriding
+`CONFIG.REVIEW_TEMPLATE_ID`).
 
 ### 6. Test
 
@@ -219,8 +224,7 @@ Open `review.html`, submit a request using an email from the enrollment form, an
 - an uploaded transcript appears in Drive under `BOA Transcripts 2026-2027/<Student>/`
 - form-style transcript entries appear in the **Transcript Entries** tab
 - a filled review Doc appears under `BOA Reviews 2026-2027/<Student>/` with the parent's
-  answers next to the matching labels, the chosen semester marked, and its link in the
-  **Review Doc** column
+  answers filled in once, the chosen semester shown, and its link in the **Review Doc** column
 
 ---
 
