@@ -63,10 +63,11 @@ const CONFIG = {
   // Top-level Drive folder for filled-in review documents (one per booking).
   REVIEWS_FOLDER_NAME: 'BOA Reviews 2026-2027',
 
-  // Google Doc template for the review write-up. Either run
-  // createReviewTemplateDoc() once (it stores the ID automatically) or paste a
-  // template doc ID here. Leave the PASTE_ placeholder to skip doc creation.
-  REVIEW_TEMPLATE_ID: 'PASTE_REVIEW_DOC_TEMPLATE_ID_HERE',
+  // Google Doc template for the review write-up. Preconfigured to the academy's
+  // "Homeschool Semester Portfolio Review Form"; the script clones it per student
+  // and fills its labeled fields. Run createReviewTemplateDoc() (which stores an
+  // ID in script properties, overriding this) only if you want a different template.
+  REVIEW_TEMPLATE_ID: '1ilAP2WbHxl1QzE9lnzTcvsHx8yWRhNaLRIbWHyjp-dg',
 
   // Calendar to put review events on. Leave blank to use your default calendar.
   CALENDAR_ID: '',
@@ -95,7 +96,9 @@ const SLOT_HEADERS = ['Slot ID', 'Date', 'Start Time', 'End Time'];
 // enrollment-sheet detection never mistakes these tabs for the enrollment sheet.
 const REQUEST_HEADERS = [
   'Timestamp', 'Slot ID', 'Review Date', 'Start Time', 'End Time', 'Format', 'Meet Link',
-  'Parent Name', 'Parent Email', 'Phone', 'Student', 'Grade Level', 'Curriculum',
+  'Parent Name', 'Parent Email', 'Phone', 'Student', 'Grade Level', 'Semester', 'Curriculum',
+  'Language Arts/English', 'Math', 'Social Studies', 'Science', 'Art', 'Music', 'Health',
+  'Physical Education', 'Additional Home Instruction Experiences',
   'Transcript Mode', 'Transcript File', 'Review Doc',
   // Evaluation half — filled in by the reviewer after the review.
   'Subjects Reviewed', 'Progress Assessment', 'Narrative Comments', 'Recommendation',
@@ -286,8 +289,13 @@ function handleBooking_(body) {
   if (!phone) throw new Error('Please enter a phone number.');
   const gradeLevel = String(body.gradeLevel || '').trim();
   if (!gradeLevel) throw new Error('Please enter the student\'s grade level.');
+  const semester = String(body.semester || '').trim();
+  if (semester !== 'First Semester' && semester !== 'Second Semester') {
+    throw new Error('Please choose First Semester or Second Semester.');
+  }
   const curriculum = String(body.curriculum || '').trim();
   if (!curriculum) throw new Error('Please tell us what curriculum you used.');
+  const subjects = parseSubjects_(body.subjects);
   const format = String(body.format || '').trim();
   if (format !== 'in-person' && format !== 'google-meet') {
     throw new Error('Please choose an in-person or Google Meet review.');
@@ -344,8 +352,8 @@ function handleBooking_(body) {
       }
       requestsSheet = getOrCreateSheet_(ss, CONFIG.REQUESTS_SHEET, REQUEST_HEADERS);
       const meetLink = format === 'google-meet' ? configuredMeetLink_() : '';
-      const row = buildRequestRow_(body, email, parentName, phone, gradeLevel, curriculum,
-        format, meetLink, studentName, slot, transcript, transcriptUpload);
+      const row = buildRequestRow_(body, email, parentName, phone, gradeLevel, semester,
+        curriculum, subjects, format, meetLink, studentName, slot, transcript, transcriptUpload);
       requestsSheet.appendRow(row);
       requestRowNumber = requestsSheet.getLastRow();
 
@@ -376,8 +384,8 @@ function handleBooking_(body) {
   }
 
   // Both of these are best-effort: a failure here still keeps the booking.
-  const reviewDoc = createReviewDocument_(email, parentName, phone, gradeLevel, curriculum,
-    format, studentName, slot, transcript, transcriptUpload);
+  const reviewDoc = createReviewDocument_(email, parentName, phone, gradeLevel, semester,
+    curriculum, subjects, format, studentName, slot, transcript, transcriptUpload);
   if (reviewDoc && reviewDoc.url && requestsSheet) {
     const docCol = REQUEST_HEADERS.indexOf('Review Doc') + 1;
     if (docCol > 0) {
@@ -417,8 +425,8 @@ function handleBooking_(body) {
   };
 }
 
-function buildRequestRow_(body, email, parentName, phone, gradeLevel, curriculum,
-  format, meetLink, studentName, slot, transcript, transcriptUpload) {
+function buildRequestRow_(body, email, parentName, phone, gradeLevel, semester,
+  curriculum, subjects, format, meetLink, studentName, slot, transcript, transcriptUpload) {
   const row = [
     new Date().toISOString(),          // Timestamp
     slot.id,                           // Slot ID
@@ -432,13 +440,42 @@ function buildRequestRow_(body, email, parentName, phone, gradeLevel, curriculum
     phone,                             // Phone
     studentName,                       // Student
     gradeLevel,                        // Grade Level
+    semester,                          // Semester
     curriculum,                        // Curriculum
+    subjects.languageArts,             // Language Arts/English
+    subjects.math,                     // Math
+    subjects.socialStudies,            // Social Studies
+    subjects.science,                  // Science
+    subjects.art,                      // Art
+    subjects.music,                    // Music
+    subjects.health,                   // Health
+    subjects.physicalEducation,        // Physical Education
+    subjects.additionalExperiences,    // Additional Home Instruction Experiences
     transcript.mode,                   // Transcript Mode
     transcriptUpload ? transcriptUpload.url : ''  // Transcript File
   ];
-  // Pad the evaluation half with blanks for the reviewer to fill in later.
+  // Pad the Review Doc + evaluation half with blanks for the reviewer to fill in later.
   while (row.length < REQUEST_HEADERS.length) row.push('');
   return row;
+}
+
+function parseSubjects_(raw) {
+  const source = (raw && typeof raw === 'object') ? raw : {};
+  return {
+    languageArts: cleanText_(source.languageArts),
+    math: cleanText_(source.math),
+    socialStudies: cleanText_(source.socialStudies),
+    science: cleanText_(source.science),
+    art: cleanText_(source.art),
+    music: cleanText_(source.music),
+    health: cleanText_(source.health),
+    physicalEducation: cleanText_(source.physicalEducation),
+    additionalExperiences: cleanText_(source.additionalExperiences)
+  };
+}
+
+function cleanText_(value) {
+  return String(value || '').replace(/\s+/g, ' ').trim().slice(0, 500);
 }
 
 function configuredMeetLink_() {
@@ -678,8 +715,8 @@ function buildTranscriptDetails_(transcript, transcriptUpload) {
 /* Review document (Google Doc cloned from a template)                */
 /* ------------------------------------------------------------------ */
 
-function createReviewDocument_(email, parentName, phone, gradeLevel, curriculum,
-  format, studentName, slot, transcript, transcriptUpload) {
+function createReviewDocument_(email, parentName, phone, gradeLevel, semester,
+  curriculum, subjects, format, studentName, slot, transcript, transcriptUpload) {
   const templateId = configuredTemplateId_();
   if (!templateId) return null;
 
@@ -692,13 +729,27 @@ function createReviewDocument_(email, parentName, phone, gradeLevel, curriculum,
 
     const doc = DocumentApp.openById(copy.getId());
     const meetLink = format === 'google-meet' ? configuredMeetLink_() : '';
+    const curriculumText = cleanText_(curriculum);
+
+    // Placeholder-based templates (e.g. the optional generated template).
     const replacements = [
       ['{{PARENT_NAME}}', parentName],
       ['{{PARENT_EMAIL}}', email],
       ['{{PHONE}}', phone],
       ['{{STUDENT_NAME}}', studentName],
       ['{{GRADE_LEVEL}}', gradeLevel],
-      ['{{CURRICULUM}}', String(curriculum || '').replace(/\s+/g, ' ').trim()],
+      ['{{SEMESTER}}', semester],
+      ['{{CURRICULUM}}', curriculumText],
+      ['{{HOMESCHOOL_PROGRAM}}', curriculumText],
+      ['{{LANGUAGE_ARTS}}', subjects.languageArts],
+      ['{{MATH}}', subjects.math],
+      ['{{SOCIAL_STUDIES}}', subjects.socialStudies],
+      ['{{SCIENCE}}', subjects.science],
+      ['{{ART}}', subjects.art],
+      ['{{MUSIC}}', subjects.music],
+      ['{{HEALTH}}', subjects.health],
+      ['{{PHYSICAL_EDUCATION}}', subjects.physicalEducation],
+      ['{{ADDITIONAL_EXPERIENCES}}', subjects.additionalExperiences],
       ['{{REVIEW_DATE}}', slot.date],
       ['{{REVIEW_TIME}}', slot.start + ' – ' + slot.end],
       ['{{FORMAT}}', format === 'google-meet' ? 'Google Meet (virtual)' : 'In person'],
@@ -709,6 +760,29 @@ function createReviewDocument_(email, parentName, phone, gradeLevel, curriculum,
       ['{{TRANSCRIPT_DETAILS}}', buildTranscriptDetails_(transcript, transcriptUpload)]
     ];
     replaceDocText_(doc, replacements);
+
+    // Label-based templates (the BOA Homeschool Semester Portfolio Review Form):
+    // fields live in table cells like "Student Name:".
+    fillReviewDocumentLabels_(doc, {
+      "today's date:": slot.date,
+      'student name:': studentName,
+      'grade:': gradeLevel,
+      'parent/guardian name:': parentName,
+      'phone:': phone,
+      'email:': email,
+      'homeschool program:': curriculumText,
+      'language arts/english:': subjects.languageArts,
+      'math:': subjects.math,
+      'social studies:': subjects.socialStudies,
+      'science:': subjects.science,
+      'art:': subjects.art,
+      'music:': subjects.music,
+      'health:': subjects.health,
+      'physical education:': subjects.physicalEducation,
+      'additional home instruction experiences (4h, internships, etc.):': subjects.additionalExperiences
+    });
+    markSemester_(doc, semester);
+
     doc.saveAndClose();
 
     return {
@@ -720,6 +794,78 @@ function createReviewDocument_(email, parentName, phone, gradeLevel, curriculum,
     Logger.log('Could not create review document for %s: %s', studentName, err);
     return null;
   }
+}
+
+function fillReviewDocumentLabels_(doc, labelValues) {
+  const body = doc.getBody();
+  const tables = typeof body.getTables === 'function' ? body.getTables() : [];
+  tables.forEach(function (table) {
+    fillTableLabels_(table, labelValues);
+  });
+  const paragraphs = typeof body.getParagraphs === 'function' ? body.getParagraphs() : [];
+  paragraphs.forEach(function (paragraph) {
+    fillParagraphLabel_(paragraph, labelValues);
+  });
+}
+
+function fillTableLabels_(table, labelValues) {
+  if (!table || typeof table.getNumRows !== 'function') return;
+  const numRows = table.getNumRows();
+  for (let r = 0; r < numRows; r++) {
+    const row = table.getRow(r);
+    const numCells = row.getNumCells();
+    for (let c = 0; c < numCells; c++) {
+      const cell = row.getCell(c);
+      const normalized = normalizeDocLabel_(cell.getText());
+      if (hasOwnLabel_(labelValues, normalized)) {
+        appendCellValue_(cell, labelValues[normalized]);
+      }
+    }
+  }
+}
+
+function fillParagraphLabel_(paragraph, labelValues) {
+  const normalized = normalizeDocLabel_(paragraph.getText());
+  if (hasOwnLabel_(labelValues, normalized)) {
+    const text = String(labelValues[normalized] === undefined || labelValues[normalized] === null
+      ? '' : labelValues[normalized]).trim();
+    if (text) paragraph.appendText(' ' + text);
+  }
+}
+
+function hasOwnLabel_(labelValues, normalized) {
+  return Object.prototype.hasOwnProperty.call(labelValues, normalized);
+}
+
+function appendCellValue_(cell, value) {
+  const text = String(value === undefined || value === null ? '' : value).trim();
+  if (!text) return;
+  const paragraphs = typeof cell.getParagraphs === 'function' ? cell.getParagraphs() : [];
+  if (paragraphs.length > 0) {
+    paragraphs[paragraphs.length - 1].appendText(' ' + text);
+  } else {
+    cell.appendParagraph(' ' + text);
+  }
+}
+
+function normalizeDocLabel_(text) {
+  return String(text || '')
+    .replace(/\u00a0/g, ' ')
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u2013\u2014]/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+function markSemester_(doc, semester) {
+  if (semester !== 'First Semester' && semester !== 'Second Semester') return;
+  const body = doc.getBody();
+  const firstSelected = semester === 'First Semester';
+  body.replaceText(escapeRegexLiteral_('First Semester'),
+    (firstSelected ? '[X] ' : '[ ] ') + 'First Semester');
+  body.replaceText(escapeRegexLiteral_('Second Semester'),
+    (firstSelected ? '[ ] ' : '[X] ') + 'Second Semester');
 }
 
 function buildReviewDocName_(studentName, date) {

@@ -99,13 +99,88 @@
         </div>
 
         <div class="field">
-          <label for="curriculum">Curriculum Used *</label>
+          <label for="semester">Semester *</label>
+          <div class="select-wrapper">
+            <select id="semester" name="semester" required>
+              <option value="" disabled selected hidden>-- Select Semester --</option>
+              <option value="First Semester">First Semester</option>
+              <option value="Second Semester">Second Semester</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="curriculum">Homeschool Program / Curriculum Used *</label>
           <textarea id="curriculum" name="curriculum" rows="4" required
                     placeholder="e.g. Abeka math and language arts, Apologia science, Mystery of History"></textarea>
         </div>
       </fieldset>
 
-      <!-- Group 3: Format + Scheduling -->
+      <!-- Group 3: Subject Curriculum (optional) -->
+      <fieldset class="form-group">
+        <legend class="group-legend">Curriculum by Subject (Optional)</legend>
+        <p class="hint transcript-intro">
+          These are copied into your review document. Fill in what you used and leave anything
+          that doesn't apply blank.
+        </p>
+
+        <div class="field-row">
+          <div class="field col-50">
+            <label for="subjectLanguageArts">Language Arts / English</label>
+            <input type="text" id="subjectLanguageArts" name="subjectLanguageArts"
+                   placeholder="e.g. Abeka Language Arts" />
+          </div>
+          <div class="field col-50">
+            <label for="subjectMath">Math</label>
+            <input type="text" id="subjectMath" name="subjectMath"
+                   placeholder="e.g. Saxon Math 6/5" />
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field col-50">
+            <label for="subjectSocialStudies">Social Studies</label>
+            <input type="text" id="subjectSocialStudies" name="subjectSocialStudies"
+                   placeholder="e.g. Mystery of History" />
+          </div>
+          <div class="field col-50">
+            <label for="subjectScience">Science</label>
+            <input type="text" id="subjectScience" name="subjectScience"
+                   placeholder="e.g. Apologia Science" />
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field col-50">
+            <label for="subjectArt">Art</label>
+            <input type="text" id="subjectArt" name="subjectArt" placeholder="e.g. Drawing" />
+          </div>
+          <div class="field col-50">
+            <label for="subjectMusic">Music</label>
+            <input type="text" id="subjectMusic" name="subjectMusic" placeholder="e.g. Piano" />
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field col-50">
+            <label for="subjectHealth">Health</label>
+            <input type="text" id="subjectHealth" name="subjectHealth" placeholder="e.g. Health curriculum" />
+          </div>
+          <div class="field col-50">
+            <label for="subjectPhysicalEducation">Physical Education</label>
+            <input type="text" id="subjectPhysicalEducation" name="subjectPhysicalEducation"
+                   placeholder="e.g. Soccer, daily walks" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="subjectExperiences">Additional Home Instruction Experiences (4H, Internships, etc.)</label>
+          <input type="text" id="subjectExperiences" name="subjectExperiences"
+                 placeholder="e.g. 4H, co-op classes, internships" />
+        </div>
+      </fieldset>
+
+      <!-- Group 4: Format + Scheduling -->
       <fieldset class="form-group">
         <legend class="group-legend">Review Format &amp; Time</legend>
 
@@ -139,7 +214,7 @@
         </div>
       </fieldset>
 
-      <!-- Group 4: Transcript -->
+      <!-- Group 5: Transcript -->
       <fieldset class="form-group">
         <legend class="group-legend">Transcript</legend>
 

@@ -6,7 +6,7 @@ Static site for **Bruce Outreach Academy**, hosted on GitHub Pages.
 | --- | --- |
 | `index.html` | Student enrollment form (2026–2027). Submits to a Google Apps Script web app that appends rows to the enrollment spreadsheet. |
 | `portfolio.html` | Portfolio work-sample upload. Sends photos/PDFs to a Google Apps Script web app that files them in Google Drive, one folder per student. Supports bulk uploads with a subject per file. |
-| `review.html` | Parent review request form: parent/guardian details, curriculum, in-person or Google Meet scheduling, and transcript (document upload or fill-in form). |
+| `review.html` | Parent review request form: parent/guardian details, semester, curriculum by subject, in-person or Google Meet scheduling, and transcript (document upload or fill-in form). |
 
 Two standalone Apps Script projects back the site:
 
@@ -117,9 +117,12 @@ transcript). The reviewer completes the evaluation columns in the spreadsheet af
    - `MEET_LINK` — the standing Google Meet link emailed to families who choose a virtual
      review. Leave the `PASTE_` placeholder to fall back to "Your Google Meet link will be
      emailed to you before the review."
-   - `REVIEW_TEMPLATE_ID` (optional) — a Google Doc template ID. Easier: leave the
-     placeholder and run `createReviewTemplateDoc()` once (step 5) — it creates a starter
-     template and saves the ID automatically.
+   - `REVIEW_TEMPLATE_ID` (optional) — a Google Doc template ID. It is already set to the
+     academy's *Homeschool Semester Portfolio Review Form* template
+     (`1ilAP2WbHxl1QzE9lnzTcvsHx8yWRhNaLRIbWHyjp-dg`). The script clones it per student and
+     fills its labeled fields — no placeholder tags are required. `createReviewTemplateDoc()`
+     (step 5) remains available if you ever want to generate a placeholder-based template
+     instead; its stored ID overrides this value.
    - `CALENDAR_ID` (optional) — calendar to put review events on. Leave blank to use your
      default calendar.
 
@@ -154,23 +157,35 @@ Slots are written to the **Review Slots** tab (`Slot ID`, `Date`, `Start Time`, 
 Re-running for the same day skips slots that already exist. Each slot holds **one booking**.
 Use `showUpcomingReviewSlots()` to check open slots.
 
-### 5. Create the review document template
+### 5. Review document template
 
-Run `createReviewTemplateDoc()` from the Apps Script editor once. It creates a Google Doc
-named **BOA Review Form Template** in your Drive, fills it with the parent fields and a
-blank Evaluation section, and stores its ID in the script properties — new bookings will
-copy it into `BOA Reviews 2026-2027/<Student>/` and replace the placeholders.
+The template Doc is already preconfigured in `CONFIG.REVIEW_TEMPLATE_ID`:
 
-You can edit the generated Doc (wording, spacing, your own evaluation prompts) — just keep
-the `{{PLACEHOLDER}}` tags intact:
+`https://docs.google.com/document/d/1ilAP2WbHxl1QzE9lnzTcvsHx8yWRhNaLRIbWHyjp-dg/edit`
 
-`{{STUDENT_NAME}}`, `{{GRADE_LEVEL}}`, `{{PARENT_NAME}}`, `{{PARENT_EMAIL}}`, `{{PHONE}}`,
+Each booking copies it into `BOA Reviews 2026-2027/<Student>/` and fills its labeled fields
+from the parent's online form:
+
+- **Today's Date** → scheduled review date
+- **Student Name**, **Grade**, **Parent/Guardian Name**, **Phone**, **Email**
+- **First Semester / Second Semester** → selected semester marked `[X]`, other marked `[ ]`
+- **Homeschool Program** → the parent's curriculum answer
+- **Language Arts/English**, **Math**, **Social Studies**, **Science**, **Art**, **Music**,
+  **Health**, **Physical Education**, **Additional Home Instruction Experiences** → the
+  optional Curriculum by Subject inputs (left blank if the parent skipped them)
+
+Edit the template Doc in Drive freely, but keep those field labels intact (including the
+colon) so the script can find them. The script only fills the template — it does not change
+its layout.
+
+`createReviewTemplateDoc()` is still available if you'd rather use a placeholder-based
+template: it creates **BOA Review Form Template** with `{{STUDENT_NAME}}`,
+`{{GRADE_LEVEL}}`, `{{PARENT_NAME}}`, `{{PARENT_EMAIL}}`, `{{PHONE}}`, `{{SEMESTER}}`,
 `{{REVIEW_DATE}}`, `{{REVIEW_TIME}}`, `{{FORMAT}}`, `{{MEET_LINK}}`, `{{CURRICULUM}}`,
-`{{TRANSCRIPT_SUMMARY}}`, `{{TRANSCRIPT_DETAILS}}`
-
-If you already have your own template Doc, paste its ID into `CONFIG.REVIEW_TEMPLATE_ID`
-instead of running the helper. The script only clones and fills the template — the
-reviewer completes the evaluation section in the student's copy.
+`{{HOMESCHOOL_PROGRAM}}`, `{{LANGUAGE_ARTS}}`, `{{MATH}}`, `{{SOCIAL_STUDIES}}`,
+`{{SCIENCE}}`, `{{ART}}`, `{{MUSIC}}`, `{{HEALTH}}`, `{{PHYSICAL_EDUCATION}}`,
+`{{ADDITIONAL_EXPERIENCES}}`, `{{TRANSCRIPT_SUMMARY}}`, `{{TRANSCRIPT_DETAILS}}`, and stores
+its ID in script properties (which overrides `CONFIG.REVIEW_TEMPLATE_ID`).
 
 ### 6. Test
 
@@ -183,7 +198,8 @@ Open `review.html`, submit a request using an email from the enrollment form, an
 - an uploaded transcript appears in Drive under `BOA Transcripts 2026-2027/<Student>/`
 - form-style transcript entries appear in the **Transcript Entries** tab
 - a filled review Doc appears under `BOA Reviews 2026-2027/<Student>/` with the parent's
-  answers (and its link is in the **Review Doc** column)
+  answers next to the matching labels, the chosen semester marked, and its link in the
+  **Review Doc** column
 
 ---
 
@@ -202,7 +218,9 @@ deliberately named so the portfolio uploader never mistakes them for the enrollm
 One row per booking. The parent fills the first half:
 
 `Timestamp`, `Slot ID`, `Review Date`, `Start Time`, `End Time`, `Format`, `Meet Link`,
-`Parent Name`, `Parent Email`, `Phone`, `Student`, `Grade Level`, `Curriculum`,
+`Parent Name`, `Parent Email`, `Phone`, `Student`, `Grade Level`, `Semester`, `Curriculum`,
+`Language Arts/English`, `Math`, `Social Studies`, `Science`, `Art`, `Music`, `Health`,
+`Physical Education`, `Additional Home Instruction Experiences`,
 `Transcript Mode`, `Transcript File`, `Review Doc`
 
 After the review, the reviewer fills the evaluation half directly in the sheet:
@@ -237,11 +255,11 @@ BOA Reviews 2026-2027/           ← CONFIG.REVIEWS_FOLDER_NAME
         └── Alex_Smith_Review_2026-12-20
 ```
 
-Each booking copies the template Doc into the student's folder and fills in the parent's
-half of the form (details, schedule, format/Meet link, curriculum, transcript summary and
-course rows). The evaluation section is left blank for the reviewer. The Doc link is saved
-in the **Review Doc** column of `Review Requests`. Use `showReviewsFolder()` from the editor
-to print the reviews folder link.
+Each booking copies the preconfigured template Doc into the student's folder and fills in
+the parent's half of the form next to the matching labels (details, semester, homeschool
+program, subject curriculum). The Doc link is saved in the **Review Doc** column of
+`Review Requests`. Use `showReviewsFolder()` from the editor to print the reviews folder
+link.
 
 ### Calendar + email behaviour
 

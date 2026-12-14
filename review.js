@@ -12,7 +12,19 @@ const parentEmailInput = document.getElementById('parentEmail');
 const phoneInput = document.getElementById('phone');
 const studentNameInput = document.getElementById('studentName');
 const gradeLevelSelect = document.getElementById('gradeLevel');
+const semesterSelect = document.getElementById('semester');
 const curriculumInput = document.getElementById('curriculum');
+const subjectInputs = {
+  languageArts: document.getElementById('subjectLanguageArts'),
+  math: document.getElementById('subjectMath'),
+  socialStudies: document.getElementById('subjectSocialStudies'),
+  science: document.getElementById('subjectScience'),
+  art: document.getElementById('subjectArt'),
+  music: document.getElementById('subjectMusic'),
+  health: document.getElementById('subjectHealth'),
+  physicalEducation: document.getElementById('subjectPhysicalEducation'),
+  additionalExperiences: document.getElementById('subjectExperiences')
+};
 
 const slotStatus = document.getElementById('slotStatus');
 const slotPicker = document.getElementById('slotPicker');
@@ -295,6 +307,14 @@ function collectTranscriptRows() {
 /* Drafts (text fields saved in the browser)                          */
 /* ------------------------------------------------------------------ */
 
+function collectSubjects() {
+  const out = {};
+  Object.keys(subjectInputs).forEach(key => {
+    out[key] = subjectInputs[key].value.trim();
+  });
+  return out;
+}
+
 function collectDraft() {
   const formatRadio = form.querySelector('input[name="format"]:checked');
   return {
@@ -303,7 +323,9 @@ function collectDraft() {
     phone: phoneInput.value,
     studentName: studentNameInput.value,
     gradeLevel: gradeLevelSelect.value,
+    semester: semesterSelect.value,
     curriculum: curriculumInput.value,
+    subjects: collectSubjects(),
     format: formatRadio ? formatRadio.value : '',
     slotId: selectedSlotId,
     transcriptMode: selectedTranscriptMode(),
@@ -359,9 +381,25 @@ function restoreDraft() {
       restored = true;
     }
   }
+  if (typeof draft.semester === 'string' && draft.semester) {
+    const hasOption = Array.from(semesterSelect.options)
+      .some(opt => opt.value === draft.semester);
+    if (hasOption) {
+      semesterSelect.value = draft.semester;
+      restored = true;
+    }
+  }
   if (typeof draft.curriculum === 'string') {
     curriculumInput.value = draft.curriculum;
     restored = restored || draft.curriculum.trim().length > 0;
+  }
+  if (draft.subjects && typeof draft.subjects === 'object') {
+    Object.keys(subjectInputs).forEach(key => {
+      if (typeof draft.subjects[key] === 'string') {
+        subjectInputs[key].value = draft.subjects[key];
+        restored = restored || draft.subjects[key].trim().length > 0;
+      }
+    });
   }
   if (typeof draft.format === 'string' && draft.format) {
     const radio = Array.from(form.querySelectorAll('input[name="format"]'))
@@ -431,6 +469,7 @@ form.addEventListener('submit', async (e) => {
   const phone = phoneInput.value.trim();
   const student = studentNameInput.value.trim();
   const gradeLevel = gradeLevelSelect.value;
+  const semester = semesterSelect.value;
   const curriculum = curriculumInput.value.trim();
   const formatRadio = form.querySelector('input[name="format"]:checked');
   const format = formatRadio ? formatRadio.value : '';
@@ -453,6 +492,10 @@ form.addEventListener('submit', async (e) => {
   }
   if (!gradeLevel) {
     validationError.textContent = 'Please choose the student\'s grade level.';
+    return;
+  }
+  if (!semester) {
+    validationError.textContent = 'Please choose First Semester or Second Semester.';
     return;
   }
   if (!curriculum) {
@@ -516,7 +559,9 @@ form.addEventListener('submit', async (e) => {
     phone: phone,
     student: student,
     gradeLevel: gradeLevel,
+    semester: semester,
     curriculum: curriculum,
+    subjects: collectSubjects(),
     format: format,
     slotId: selectedSlotId,
     transcript: transcript
