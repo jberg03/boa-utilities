@@ -814,13 +814,22 @@ function createReviewDocument_(email, parentName, phone, gradeLevel, semester,
 
 function fillReviewDocumentLabels_(doc, labelValues) {
   const body = doc.getBody();
+  // Copy the map so each label is filled at most once. Merged table cells can
+  // surface the same label cell multiple times, and body.getParagraphs() can
+  // include table paragraphs — both previously caused values to be appended
+  // more than once.
+  const remaining = {};
+  Object.keys(labelValues).forEach(function (key) {
+    remaining[key] = labelValues[key];
+  });
+
   const tables = typeof body.getTables === 'function' ? body.getTables() : [];
   tables.forEach(function (table) {
-    fillTableLabels_(table, labelValues);
+    fillTableLabels_(table, remaining);
   });
   const paragraphs = typeof body.getParagraphs === 'function' ? body.getParagraphs() : [];
   paragraphs.forEach(function (paragraph) {
-    fillParagraphLabel_(paragraph, labelValues);
+    fillParagraphLabel_(paragraph, remaining);
   });
 }
 
@@ -835,6 +844,7 @@ function fillTableLabels_(table, labelValues) {
       const normalized = normalizeDocLabel_(cell.getText());
       if (hasOwnLabel_(labelValues, normalized)) {
         appendCellValue_(cell, labelValues[normalized]);
+        delete labelValues[normalized];
       }
     }
   }
@@ -846,6 +856,7 @@ function fillParagraphLabel_(paragraph, labelValues) {
     const text = String(labelValues[normalized] === undefined || labelValues[normalized] === null
       ? '' : labelValues[normalized]).trim();
     if (text) paragraph.appendText(' ' + text);
+    delete labelValues[normalized];
   }
 }
 
@@ -877,11 +888,9 @@ function normalizeDocLabel_(text) {
 function markSemester_(doc, semester) {
   if (semester !== 'First Semester' && semester !== 'Second Semester') return;
   const body = doc.getBody();
-  const firstSelected = semester === 'First Semester';
-  body.replaceText(escapeRegexLiteral_('First Semester'),
-    (firstSelected ? '[X] ' : '[ ] ') + 'First Semester');
-  body.replaceText(escapeRegexLiteral_('Second Semester'),
-    (firstSelected ? '[ ] ' : '[X] ') + 'Second Semester');
+  // Put a single check mark next to the chosen semester without inventing
+  // checkbox markers on the unchosen line.
+  body.replaceText(escapeRegexLiteral_(semester), '✓ ' + semester);
 }
 
 function buildReviewDocName_(studentName, date) {

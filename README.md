@@ -189,7 +189,7 @@ from the parent's online form:
 
 - **Today's Date** → scheduled review date
 - **Student Name**, **Grade**, **Parent/Guardian Name**, **Phone**, **Email**
-- **First Semester / Second Semester** → selected semester marked `[X]`, other marked `[ ]`
+- **First Semester / Second Semester** → a `✓` is placed next to the selected semester
 - **Homeschool Program** → the parent's curriculum answer
 - **Language Arts/English**, **Math**, **Social Studies**, **Science**, **Art**, **Music**,
   **Health**, **Physical Education**, **Additional Home Instruction Experiences** → the
