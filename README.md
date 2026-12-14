@@ -135,6 +135,8 @@ transcript). The reviewer completes the evaluation columns in the spreadsheet af
      folders with the same name (e.g. several `2026` folders); find an ID in its folder URL:
      `https://drive.google.com/drive/folders/<ID>`. When blank, the script falls back to
      `TRANSCRIPTS_FOLDER_NAME` / `REVIEWS_FOLDER_NAME`.
+   - `REVIEW_DAYS` — review days and time ranges to publish with `createReviewSlots()`
+     (see step 4).
 
 ### 2. Deploy as a web app
 
@@ -156,16 +158,25 @@ with the `/exec` URL, then commit and push.
 
 ### 4. Publish review slots
 
-Run `createReviewSlots()` from the Apps Script editor. It prompts for:
+Add your review days to `CONFIG.REVIEW_DAYS` near the top of `ReviewManager.gs`:
 
-- the review date (`YYYY-MM-DD`)
-- start time (e.g. `09:00` or `9:00 AM`)
-- end time (e.g. `12:00`)
-- slot length in minutes (e.g. `30`)
+```js
+REVIEW_DAYS: [
+  { date: '2026-12-20', start: '09:00', end: '12:00', slotMinutes: 30 },
+  { date: '2026-12-21', start: '13:00', end: '16:00', slotMinutes: 30 }
+],
+```
+
+Save the file, then run `createReviewSlots()` from the Apps Script editor. The result is
+printed in the **Execution log** at the bottom of the editor (and in a pop-up if your
+environment supports one).
 
 Slots are written to the **Review Slots** tab (`Slot ID`, `Date`, `Start Time`, `End Time`).
-Re-running for the same day skips slots that already exist. Each slot holds **one booking**.
-Use `showUpcomingReviewSlots()` to check open slots.
+Re-running skips slots that already exist. Each slot holds **one booking**. Use
+`showUpcomingReviewSlots()` (results in the Execution log) to check open slots.
+
+> `createReviewSlots()` does not use editor input pop-ups because standalone Apps Script
+> projects can silently skip `Browser.inputBox()` when run from the editor.
 
 ### 5. Review document template
 
