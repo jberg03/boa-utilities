@@ -30,6 +30,11 @@ the enrollment script already owns it).
 3. Replace the contents of `Code.gs` with this repo's `apps-script/PortfolioUploader.gs`.
 4. At the top of the file, set `CONFIG.SPREADSHEET_ID` to the enrollment spreadsheet ID
    (the long ID in `https://docs.google.com/spreadsheets/d/<ID>/edit`).
+5. Optional: set `CONFIG.ROOT_FOLDER_ID` to the exact Drive folder ID for the portfolio
+   root (find it in the folder URL: `https://drive.google.com/drive/folders/<ID>`). This is
+   the reliable choice when Drive has multiple folders with the same name (e.g. several
+   `2026` folders). When blank, the script falls back to `ROOT_FOLDER_NAME`
+   (`BOA Portfolio 2026-2027`), creating it if needed.
 
 The spreadsheet is only **read** — to confirm the parent's email and find the student's
 enrolled name. No tab is created and nothing is written to it.
@@ -69,7 +74,7 @@ using an email that appears on the enrollment form, and confirm:
 ## How portfolio files are stored
 
 ```
-BOA Portfolio 2026-2027/          ← CONFIG.ROOT_FOLDER_NAME
+BOA Portfolio 2026-2027/          ← CONFIG.ROOT_FOLDER_ID / CONFIG.ROOT_FOLDER_NAME
   └── Alex Smith/                 ← student's name as enrolled
         ├── Math/
         │     └── 2026-12-10_IMG_1234.jpg
@@ -125,6 +130,11 @@ transcript). The reviewer completes the evaluation columns in the spreadsheet af
      instead; its stored ID overrides this value.
    - `CALENDAR_ID` (optional) — calendar to put review events on. Leave blank to use your
      default calendar.
+   - `TRANSCRIPTS_FOLDER_ID` / `REVIEWS_FOLDER_ID` (optional) — exact Drive folder IDs for
+     transcript uploads and filled review documents. Use these when Drive has multiple
+     folders with the same name (e.g. several `2026` folders); find an ID in its folder URL:
+     `https://drive.google.com/drive/folders/<ID>`. When blank, the script falls back to
+     `TRANSCRIPTS_FOLDER_NAME` / `REVIEWS_FOLDER_NAME`.
 
 ### 2. Deploy as a web app
 
@@ -239,7 +249,7 @@ When a parent fills in the transcript form, each course becomes a row:
 ### Transcript documents
 
 ```
-BOA Transcripts 2026-2027/        ← CONFIG.TRANSCRIPTS_FOLDER_NAME
+BOA Transcripts 2026-2027/        ← CONFIG.TRANSCRIPTS_FOLDER_ID / CONFIG.TRANSCRIPTS_FOLDER_NAME
   └── Alex Smith/
         └── 2026-12-10_transcript.pdf
 ```
@@ -250,7 +260,7 @@ Use `showTranscriptsFolder()` from the editor to print the transcripts folder li
 ### Review documents
 
 ```
-BOA Reviews 2026-2027/           ← CONFIG.REVIEWS_FOLDER_NAME
+BOA Reviews 2026-2027/           ← CONFIG.REVIEWS_FOLDER_ID / CONFIG.REVIEWS_FOLDER_NAME
   └── Alex Smith/
         └── Alex_Smith_Review_2026-12-20
 ```

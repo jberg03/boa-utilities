@@ -57,10 +57,18 @@ const CONFIG = {
   // Leave the PASTE_ placeholder to fall back to "link will be emailed".
   MEET_LINK: 'PASTE_GOOGLE_MEET_LINK_HERE',
 
-  // Top-level Drive folder for transcript documents (kept permanently).
+  // Optional: exact Drive folder IDs for transcripts and review documents. When
+  // set they take precedence over the folder names below — use these if you have
+  // multiple Drive folders with the same name. Find the ID in the folder's URL:
+  // https://drive.google.com/drive/folders/<THIS_PART>
+  TRANSCRIPTS_FOLDER_ID: '',
+  REVIEWS_FOLDER_ID: '',
+
+  // Top-level Drive folder names, used only when the IDs above are blank.
+  // Transcript folder is kept permanently.
   TRANSCRIPTS_FOLDER_NAME: 'BOA Transcripts 2026-2027',
 
-  // Top-level Drive folder for filled-in review documents (one per booking).
+  // Review documents folder (one document per booking).
   REVIEWS_FOLDER_NAME: 'BOA Reviews 2026-2027',
 
   // Google Doc template for the review write-up. Preconfigured to the academy's
@@ -910,6 +918,14 @@ function configuredTemplateId_() {
 
 function getOrCreateReviewsRootFolder_() {
   const props = PropertiesService.getScriptProperties();
+  const configuredId = String(CONFIG.REVIEWS_FOLDER_ID || '').trim();
+  if (configuredId && configuredId.indexOf('PASTE_') !== 0) {
+    try {
+      return DriveApp.getFolderById(configuredId);
+    } catch (err) {
+      throw new Error('The reviews folder could not be opened. Check CONFIG.REVIEWS_FOLDER_ID.');
+    }
+  }
   const storedId = props.getProperty('REVIEWS_ROOT_FOLDER_ID');
   if (storedId) {
     try {
@@ -1094,6 +1110,14 @@ function getOrCreateSheet_(ss, name, headers) {
 
 function getOrCreateRootFolder_() {
   const props = PropertiesService.getScriptProperties();
+  const configuredId = String(CONFIG.TRANSCRIPTS_FOLDER_ID || '').trim();
+  if (configuredId && configuredId.indexOf('PASTE_') !== 0) {
+    try {
+      return DriveApp.getFolderById(configuredId);
+    } catch (err) {
+      throw new Error('The transcripts folder could not be opened. Check CONFIG.TRANSCRIPTS_FOLDER_ID.');
+    }
+  }
   const storedId = props.getProperty('TRANSCRIPTS_ROOT_FOLDER_ID');
   if (storedId) {
     try {
