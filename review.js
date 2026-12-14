@@ -1,6 +1,6 @@
 // Replace with the /exec URL from the Apps Script "Review Manager" deployment.
 // See README.md → "Review system setup".
-const REVIEW_SCRIPT_URL = 'https://script.google.com/macros/library/d/1PKV0BqcTQcdfsFdJ5GRT4QqAZ6Coam0oTO9nxZNlVQhcYAmuf8wrmud4/2';
+const REVIEW_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwOFl3mkLOPwMkHh8xfoVx6cUtYzWrLZY2vejkQCaGljuhuW6U9kjdRdlIpFEReO5RY2w/exec';
 
 const MAX_TRANSCRIPT_BYTES = 8 * 1024 * 1024; // keep in sync with CONFIG.MAX_FILE_MB
 const SUBMIT_TIMEOUT_MS = 180000;
